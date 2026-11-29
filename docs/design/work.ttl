@@ -4128,3 +4128,48 @@ w:portHistoricTooling p:evidence w:nativeStatusObserver .
 w:nativeStatusObserver a p:Artifact ;
     p:location <../../verification/provider-tooling/native-status-observer.json> ;
     rdfs:label "The Rust status observer reproduced the original Darwin receipt and the previous mixed observer output byte for byte. Fresh plain and typed clients matched archived activation, frame controls and shutdown. The typed client matched all 49 extended and nested replies." .
+
+w:applicationAssemblyPlan a p:Artifact ;
+    rdfs:label "Oddlang application assembly for Marmish" ;
+    p:location <../superpowers/plans/2026-11-29-application-assembly.md> .
+w:applicationAssemblyDecision a p:Decision ;
+    rdfs:label "Model application control and inter-component data flow in Oddlang" ;
+    p:reason "Typed routes and lifecycle transitions make application decisions inspectable while libraries and platform adapters supply individual operations." ;
+    p:source w:applicationAssemblyPlan .
+w:applicationAssemblyMilestone a p:Milestone ;
+    rdfs:label "Generate the Marmish native application assembly from pinned contracts" ;
+    p:advances w:vision .
+
+w:assemblyInventory a p:Task ; rdfs:label "Inventory the pinned application boundary" ;
+    p:milestone w:applicationAssemblyMilestone ; p:source w:applicationAssemblyPlan ;
+    p:acceptance "Assign sources, roles and dispositions to the dispatch, lifecycle, effect and data routes of the native trio." ; p:status p:planned .
+
+w:assemblyGraph a p:Task ; rdfs:label "Define the portable application graph" ;
+    p:milestone w:applicationAssemblyMilestone ; p:source w:applicationAssemblyPlan ;
+    p:dependsOn w:assemblyInventory ;
+    p:acceptance "Validate typed status flow, transition determinism and resource ownership." ; p:status p:planned .
+
+w:assemblyBindings a p:Task ; rdfs:label "Resolve native and Wasm operation bindings" ;
+    p:milestone w:applicationAssemblyMilestone ; p:source w:applicationAssemblyPlan ;
+    p:dependsOn w:assemblyGraph ;
+    p:acceptance "Lock placement and reject an undeclared component import." ; p:status p:planned .
+
+w:assemblyLowering a p:Task ; rdfs:label "Lower the application graph to executable Rust" ;
+    p:milestone w:applicationAssemblyMilestone ; p:source w:applicationAssemblyPlan ;
+    p:dependsOn w:assemblyBindings ;
+    p:acceptance "Generate and link the local status flow with explicit outcomes and resource cleanup." ; p:status p:planned .
+
+w:assemblyReporting a p:Task ; rdfs:label "Publish application flow and obligation views" ;
+    p:milestone w:applicationAssemblyMilestone ; p:source w:applicationAssemblyPlan ;
+    p:dependsOn w:assemblyGraph ;
+    p:acceptance "Expose data and failure edges and their independent evidence by stable ID." ; p:status p:planned .
+
+w:assemblyMarmishFlows a p:Task ; rdfs:label "Migrate application flows and assemble three installed roles" ;
+    p:milestone w:applicationAssemblyMilestone ; p:source w:applicationAssemblyPlan ;
+    p:dependsOn w:assemblyLowering, w:assemblyReporting ;
+    p:acceptance "Emit the client, daemon and worker with all inventoried routes bound or recorded as gaps." ; p:status p:planned .
+
+w:assemblyQualification a p:Task ; rdfs:label "Qualify the generated application assembly" ;
+    p:milestone w:applicationAssemblyMilestone ; p:source w:applicationAssemblyPlan ;
+    p:dependsOn w:assemblyMarmishFlows ;
+    p:acceptance "Require complete modeled, bound and evidenced coverage for each claimed role and platform." ; p:status p:planned .
