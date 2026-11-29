@@ -349,11 +349,7 @@ pub fn build(root: &Path, overlay: &Path, output: &Path) -> Result<()> {
     });
     let lock = serde_json::to_vec_pretty(&lock).map_err(|e| e.to_string())?;
 
-    let parent = output
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
-    let stage = tempfile::tempdir_in(parent).map_err(|e| e.to_string())?;
+    let stage = crate::artifact::stage_for(output)?;
     fs::write(stage.path().join("codec.rs"), source).map_err(|e| e.to_string())?;
     fs::write(stage.path().join("projection.lock"), lock).map_err(|e| e.to_string())?;
     match output.symlink_metadata() {

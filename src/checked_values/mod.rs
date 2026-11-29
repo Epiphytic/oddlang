@@ -583,11 +583,7 @@ fn publish_projection(
     lock: &[u8],
     output: &Path,
 ) -> Result<()> {
-    let parent = output
-        .parent()
-        .filter(|path| !path.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
-    let stage = tempfile::tempdir_in(parent).map_err(|err| err.to_string())?;
+    let stage = crate::artifact::stage_for(output)?;
     for (name, bytes) in [
         (filename, source.as_bytes()),
         ("obligations.json", obligations),

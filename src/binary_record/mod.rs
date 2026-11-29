@@ -499,11 +499,7 @@ fn build_record(graph: &Path, binding: &Path, output: &Path, require_bound: bool
         "recordSha256": digest(source.as_bytes()),
         "obligationsSha256": digest(&obligations),
     }))?;
-    let parent = output
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
-    let stage = tempfile::tempdir_in(parent).map_err(|e| e.to_string())?;
+    let stage = crate::artifact::stage_for(output)?;
     for (name, bytes) in [
         ("record.rs", source.as_bytes()),
         ("obligations.json", &obligations),

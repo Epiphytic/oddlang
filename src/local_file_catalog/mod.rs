@@ -235,11 +235,7 @@ pub fn build(graph: &Path, overlay: &Path, output: &Path) -> Result<()> {
         "format": "oddlang-local-file-catalog-rust-lock-v1",
         "graphSha256": digest(&raw), "overlaySha256": digest(&native), "sourceSha256": digest(source.as_bytes()),
     }))?;
-    let parent = output
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
-    let stage = tempfile::tempdir_in(parent).map_err(|e| e.to_string())?;
+    let stage = crate::artifact::stage_for(output)?;
     fs::write(stage.path().join("catalog.rs"), source).map_err(|e| e.to_string())?;
     fs::write(stage.path().join("projection.lock"), seal).map_err(|e| e.to_string())?;
     publish(stage.path(), output)

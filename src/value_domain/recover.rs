@@ -241,33 +241,29 @@ fn probe(selection: &Selection) -> Result<String> {
         .variants
         .get(&selection.range_error)
         .ok_or("unknown range error")?;
-    let mut template = include_str!("probe.rs.txt").to_owned();
-    for (key, value) in [
-        ("@TYPE@", &api.type_name),
-        ("@ERROR@", &api.error_type),
-        ("@CONSTRUCTOR@", &api.constructor),
-        ("@ACCESSOR@", &api.accessor),
-        ("@MAX@", &api.maximum_constant),
-        ("@RANGE@", range),
-    ] {
-        template = template.replace(key, value);
-    }
     let ordinal_checks = api.variant_order.as_ref().map_or_else(String::new, |order| {
         order.iter().enumerate().map(|(ordinal, id)|
             format!("    assert_eq!(Error::{} as isize, {ordinal}, \"unexpected enum ordinal\");\n", api.variants[id])
         ).collect()
     });
-    Ok(template
-        .replace("@ORDINAL_CHECKS@", &ordinal_checks)
-        .replace("@INTEGER@", &format!("u{}", selection.bits))
-        .replace(
-            "@VARIANTS@",
-            &api.variants
-                .values()
-                .map(|v| format!("Error::{v}"))
-                .collect::<Vec<_>>()
-                .join(","),
-        ))
+    let variants = api
+        .variants
+        .values()
+        .map(|v| format!("Error::{v}"))
+        .collect::<Vec<_>>()
+        .join(",");
+    Ok(format!(
+        include_str!("probe.rs.txt"),
+        type_name = api.type_name,
+        error = api.error_type,
+        constructor = api.constructor,
+        accessor = api.accessor,
+        max = api.maximum_constant,
+        range = range,
+        bits = selection.bits,
+        ordinal_checks = ordinal_checks,
+        variants = variants,
+    ))
 }
 
 pub fn recover_structure(manifest: &Path, selection: &Path, destination: &Path) -> Result<()> {
@@ -627,11 +623,7 @@ fn recover_mode(
         None => (observed, None),
     };
     clean(&checkout, &s.source_revision)?;
-    let parent = destination
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
-    let tmp = tempfile::tempdir_in(parent).map_err(|e| e.to_string())?;
+    let tmp = crate::artifact::stage_for(destination)?;
     fs::write(tmp.path().join("domain.ttl"), graph).map_err(|e| e.to_string())?;
     let domain = super::load(tmp.path())?;
     let mut receipt = serde_json::json!({"qualification":"candidate","sourceRevision":s.source_revision,"sourceTree":source_tree,"probeSha256":probe_sha256,"compilerCommit":s.compiler_commit,"cargoLockSha256":s.cargo_lock_sha256,"host":host,"profile":"release","package":s.package,"selectionSha256":digest(&input),"graphSha256":digest(&serde_json::to_vec(&domain).map_err(|e|e.to_string())?),"numericCoverage":if s.bits<=16 {"exhaustive"} else {"sampled; interval property requires independent review"}});

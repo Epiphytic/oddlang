@@ -71,11 +71,7 @@ fn assemble(path: &Path, destination: &Path, cache: DependencyCache) -> Result<(
     if destination.symlink_metadata().is_ok() {
         return Err("workspace destination already exists".into());
     }
-    let parent = destination
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
-    let stage = tempfile::tempdir_in(parent).map_err(|e| e.to_string())?;
+    let stage = crate::artifact::stage_for(destination)?;
     let root = stage.path().join("workspace");
     fs::create_dir(&root).map_err(|e| e.to_string())?;
     let mut records = BTreeMap::new();

@@ -576,11 +576,7 @@ pub fn build(graph: &Path, overlay: &Path, output: &Path) -> Result<()> {
     if output.symlink_metadata().is_ok() {
         return Err("output already exists".into());
     }
-    let parent = output
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
-    let stage = tempfile::tempdir_in(parent).map_err(|e| e.to_string())?;
+    let stage = crate::artifact::stage_for(output)?;
     fs::write(stage.path().join("shared.rs"), source)
         .and_then(|_| fs::write(stage.path().join("obligations.json"), obligations))
         .and_then(|_| fs::write(stage.path().join("projection.lock"), format!("{lock:#}\n")))
