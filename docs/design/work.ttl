@@ -4142,34 +4142,51 @@ w:applicationAssemblyMilestone a p:Milestone ;
 
 w:assemblyInventory a p:Task ; rdfs:label "Inventory the pinned application boundary" ;
     p:milestone w:applicationAssemblyMilestone ; p:source w:applicationAssemblyPlan ;
-    p:acceptance "Assign sources, roles and dispositions to the dispatch, lifecycle, effect and data routes of the native trio." ; p:status p:planned .
+    p:acceptance "Assign sources, roles and dispositions to the dispatch, lifecycle, effect and data routes of the native trio." ; p:status p:active .
 
 w:assemblyGraph a p:Task ; rdfs:label "Define the portable application graph" ;
     p:milestone w:applicationAssemblyMilestone ; p:source w:applicationAssemblyPlan ;
     p:dependsOn w:assemblyInventory ;
-    p:acceptance "Validate typed status flow, transition determinism and resource ownership." ; p:status p:planned .
+    p:acceptance "Validate typed status flow, transition determinism and resource ownership." ; p:status p:active .
 
 w:assemblyBindings a p:Task ; rdfs:label "Resolve package and Wasm operation bindings" ;
     p:milestone w:applicationAssemblyMilestone ; p:source w:applicationAssemblyPlan ;
     p:dependsOn w:assemblyGraph ;
-    p:acceptance "Bind one portable operation and its configuration to an upstream Cargo package and a supplied Wasm component. Lock each selection and reject missing configuration mappings and undeclared component imports." ; p:status p:planned .
+    p:acceptance "Bind one portable operation and its configuration to an upstream Cargo package and a supplied Wasm component. Lock each selection and reject missing configuration mappings and undeclared component imports." ; p:status p:active .
 
 w:assemblyLowering a p:Task ; rdfs:label "Lower the application graph to executable Rust" ;
     p:milestone w:applicationAssemblyMilestone ; p:source w:applicationAssemblyPlan ;
     p:dependsOn w:assemblyBindings ;
-    p:acceptance "Generate and link the local status flow with explicit outcomes and resource cleanup." ; p:status p:planned .
+    p:acceptance "Generate and link the local status flow with explicit outcomes and resource cleanup." ; p:status p:active .
 
 w:assemblyReporting a p:Task ; rdfs:label "Publish application flow and obligation views" ;
     p:milestone w:applicationAssemblyMilestone ; p:source w:applicationAssemblyPlan ;
     p:dependsOn w:assemblyGraph ;
-    p:acceptance "Expose data and failure edges and their independent evidence by stable ID." ; p:status p:planned .
+    p:acceptance "Expose data and failure edges and their independent evidence by stable ID." ; p:status p:active .
 
 w:assemblyMarmishFlows a p:Task ; rdfs:label "Migrate application flows and assemble three installed roles" ;
     p:milestone w:applicationAssemblyMilestone ; p:source w:applicationAssemblyPlan ;
     p:dependsOn w:assemblyLowering, w:assemblyReporting ;
-    p:acceptance "Emit the client, daemon and worker with all inventoried routes bound or recorded as gaps." ; p:status p:planned .
+    p:acceptance "Emit the client, daemon and worker with all inventoried routes bound or recorded as gaps." ; p:status p:active .
 
 w:assemblyQualification a p:Task ; rdfs:label "Qualify the generated application assembly" ;
     p:milestone w:applicationAssemblyMilestone ; p:source w:applicationAssemblyPlan ;
     p:dependsOn w:assemblyMarmishFlows ;
-    p:acceptance "Require complete modeled, bound and evidenced coverage for each claimed role and platform." ; p:status p:planned .
+    p:acceptance "Require complete modeled, bound and evidenced coverage for each claimed role and platform." ; p:status p:active .
+
+w:assemblyLibraryAuthoring a p:Decision ;
+    rdfs:label "Author cohesive application libraries with explicit portable interfaces" ;
+    p:reason "Named module imports and explicit data and error routes keep application behavior visible across package and target boundaries." ;
+    p:source w:guide, w:applicationAssemblyPlan .
+w:assemblyFirstProjection a p:Artifact ;
+    rdfs:label "Exact argument routing, pinned reusable operation libraries, ordered guards and configured cross-package text transforms" ;
+    p:location <../language/application-assembly.md> .
+w:assemblyUnrelatedCaller a p:Artifact ;
+    rdfs:label "A sensor application compiled with two local Cargo dependencies exercises portable dataflow independently of Marmish" ;
+    p:location <../../tests/application.rs> .
+w:assemblyFlowView a p:Artifact ;
+    rdfs:label "The application report derives ordered argument, outcome and data edges from the checked graph" ;
+    p:location <../../tests/application_report.rs> .
+w:assemblyGraph p:evidence w:assemblyFirstProjection .
+w:assemblyLowering p:evidence w:assemblyUnrelatedCaller .
+w:assemblyReporting p:evidence w:assemblyFlowView .

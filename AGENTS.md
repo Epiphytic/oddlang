@@ -14,6 +14,12 @@ Portability means sharing versioned data and API contracts among native backends
 - For the whole-project recovery experiment, use the [whole Marmish plan](docs/superpowers/plans/2026-11-25-whole-marmish.md) and the [current workspace integration plan](docs/superpowers/plans/2026-11-26-public-api-convergence.md). Cite the exact workspace lock and native receipt when reporting public imports, original test counts or CLI coverage. Count only observations from the cited workspace.
 - Consult the [process vocabulary](docs/design/process.ttl) and [work graph](docs/design/work.ttl) for decisions, review findings, dependencies, progress and evidence. These describe work on Oddlang. The [ledger core contract](docs/language/ledger-core.md) defines the prototype's executable vocabulary.
 
+## Author modular application libraries
+
+When authoring Oddlang applications, coding agents should default to small libraries organized around a cohesive public contract. Give each library explicit inputs, outputs, errors, configuration and effects. Keep application dispatch, lifecycle and inter-library routes in the application graph. Import existing package implementations by their public interfaces.
+
+Keep compiler and backend code reusable across applications. Put product names, policies, package paths and diagnostics in the consuming application's graph or deployment binding. Keep portable graph validation independent of any language, operating system or package manager. Place Rust emission and platform effects in separate modules and exercise reusable compiler features with an unrelated consumer fixture. Marmish is a downstream qualification application.
+
 ## Recover portable contracts from existing software
 
 The authoritative ontology describes the software's contract-level structure and behavior. Use stable identities for components, interfaces, roles, data types, dependencies between contracts, and operations. Record preconditions, state transitions, named errors, wire rules, and observable effects as applicable. Recover these facts from source, interfaces, tests, and observed behavior. Keep provenance and identify any facts that still need review or evidence.
