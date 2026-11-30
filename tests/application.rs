@@ -417,6 +417,37 @@ fn pinned_transform_library_constrains_sensor_binding() {
             .as_bytes(),
             b"",
         );
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/sensor/tests");
+        let suite = fixture.join("suite.json");
+        if i == 0 {
+            let executable = dir
+                .join("target/debug")
+                .join(format!("sensor{}", std::env::consts::EXE_SUFFIX));
+            let sha256: String = Sha256::digest(fs::read(&executable).unwrap())
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect();
+            write(
+                &dir.join("test-bindings"),
+                &json!({"format":"oddlang-test-bindings-v1","artifacts":{"sensor":{"role":"candidate","path":executable,"sha256":sha256}}}),
+            );
+            verify(
+                cli(
+                    &[
+                        "test",
+                        "run",
+                        suite.to_str().unwrap(),
+                        "test-bindings",
+                        "--report",
+                        "evidence.json",
+                    ],
+                    dir,
+                ),
+                0,
+                b"",
+                b"",
+            );
+        }
         for token in [path, label, provider] {
             assert!(source.contains(token));
         }

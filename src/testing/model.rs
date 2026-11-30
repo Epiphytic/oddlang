@@ -1,0 +1,412 @@
+use crate::{
+    contracts::{normal, verified},
+    wire_schema::{digest, iri},
+};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs,
+    path::{Path, PathBuf},
+};
+
+type Names<T> = BTreeMap<String, T>;
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Suite {
+    format: String,
+    id: String,
+    contract: Pin,
+    roles: Vec<String>,
+    complete: bool,
+    cases: Vec<Template>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Pin {
+    path: String,
+    sha256: String,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Contract {
+    format: String,
+    roles: Names<Vec<String>>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Template {
+    id: String,
+    role: String,
+    covers: Vec<String>,
+    #[serde(default)]
+    axes: Names<Vec<String>>,
+    steps: Vec<Value>,
+}
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Case {
+    pub id: String,
+    pub role: String,
+    pub covers: Vec<String>,
+    pub steps: Vec<Step>,
+}
+#[derive(Deserialize, Serialize)]
+pub struct Step {
+    pub id: String,
+    #[serde(flatten)]
+    pub action: Action,
+}
+#[derive(Deserialize, Serialize)]
+#[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
+pub enum Action {
+    Copy {
+        artifact: String,
+        to: String,
+    },
+    Omit {
+        path: String,
+    },
+    Invoke {
+        artifact: String,
+        #[serde(default)]
+        at: Option<String>,
+        #[serde(default)]
+        cwd: Option<String>,
+        #[serde(default)]
+        argv: Vec<String>,
+        #[serde(default)]
+        env: Names<String>,
+        #[serde(default)]
+        stdin: Bytes,
+    },
+    Expect {
+        actual: String,
+        status: i32,
+        stdout: Bytes,
+        stderr: Bytes,
+    },
+    Compare {
+        actual: String,
+        reference: String,
+    },
+}
+#[derive(Default, Deserialize, Serialize)]
+#[serde(untagged)]
+pub enum Bytes {
+    Text(String),
+    Fixture {
+        fixture: String,
+    },
+    #[serde(skip)]
+    #[default]
+    Empty,
+}
+#[derive(Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Role {
+    Candidate,
+    Reference,
+    Fixture,
+}
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Artifact {
+    pub path: PathBuf,
+    pub sha256: String,
+    pub role: Role,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Bindings {
+    format: String,
+    pub artifacts: Names<Artifact>,
+    #[serde(default = "deadline")]
+    pub timeout_ms: u64,
+    #[serde(default = "capture")]
+    pub capture_limit: usize,
+}
+fn deadline() -> u64 {
+    10000
+}
+fn capture() -> usize {
+    1024 * 1024
+}
+pub struct Checked {
+    pub inventory: Value,
+    pub cases: Vec<Case>,
+    pub bindings: Bindings,
+    pub root: PathBuf,
+}
+pub fn parent(p: &Path) -> &Path {
+    p.parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."))
+}
+fn load<T: serde::de::DeserializeOwned>(p: &Path) -> Result<(T, String), String> {
+    let bytes = fs::read(p).map_err(|e| format!("{}: {e}", p.display()))?;
+    Ok((
+        serde_json::from_value(crate::providers::document(&bytes)?)
+            .map_err(|e| format!("{}: {e}", p.display()))?,
+        digest(&bytes),
+    ))
+}
+fn distinct(items: &[String]) -> bool {
+    items.iter().collect::<BTreeSet<_>>().len() == items.len()
+}
+fn substitute(value: &mut Value, axes: &Names<String>) -> Result<(), String> {
+    match value {
+        Value::String(s) => {
+            let mut rest = s.as_str();
+            let mut out = String::new();
+            while let Some((literal, tail)) = rest.split_once("${") {
+                let (key, after) = tail.split_once('}').ok_or("unclosed matrix variable")?;
+                out.push_str(literal);
+                out.push_str(
+                    axes.get(key)
+                        .ok_or_else(|| format!("unknown matrix variable {key}"))?,
+                );
+                rest = after;
+            }
+            out.push_str(rest);
+            *s = out;
+        }
+        Value::Array(a) => {
+            for v in a {
+                substitute(v, axes)?
+            }
+        }
+        Value::Object(o) => {
+            for v in o.values_mut() {
+                substitute(v, axes)?
+            }
+        }
+        _ => (),
+    }
+    Ok(())
+}
+fn matrix(axes: Names<Vec<String>>) -> Result<Vec<Names<String>>, String> {
+    let mut rows = vec![Names::new()];
+    for (axis, mut values) in axes {
+        if axis.is_empty()
+            || !axis.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+            || values.is_empty()
+            || !distinct(&values)
+        {
+            return Err(format!("invalid matrix axis {axis}"));
+        }
+        if rows.len().saturating_mul(values.len()) > 65536 {
+            return Err("case matrix exceeds expansion limit".into());
+        }
+        values.sort();
+        rows = rows
+            .iter()
+            .flat_map(|row| {
+                values.iter().map(|v| {
+                    let mut r = row.clone();
+                    r.insert(axis.clone(), v.clone());
+                    r
+                })
+            })
+            .collect();
+    }
+    Ok(rows)
+}
+impl Bindings {
+    fn artifact(&self, name: &str) -> Result<&Artifact, String> {
+        self.artifacts
+            .get(name)
+            .ok_or_else(|| format!("unknown artifact {name}"))
+    }
+    fn bytes(&self, b: &Bytes) -> Result<(), String> {
+        if let Bytes::Fixture { fixture } = b
+            && self.artifact(fixture)?.role != Role::Fixture
+        {
+            return Err("expected pinned byte fixture".into());
+        }
+        Ok(())
+    }
+}
+fn validate_steps(steps: &[Step], b: &Bindings) -> Result<(), String> {
+    let mut ids = BTreeSet::new();
+    let mut outputs = Names::new();
+    let mut assertions = 0;
+    for step in steps {
+        if step.id.is_empty() || !ids.insert(&step.id) {
+            return Err(format!("duplicate or empty step {}", step.id));
+        }
+        match &step.action {
+            Action::Copy { artifact, to } => {
+                b.artifact(artifact)?;
+                safe(to)?;
+            }
+            Action::Omit { path } => safe(path)?,
+            Action::Invoke {
+                artifact,
+                stdin,
+                at,
+                cwd,
+                ..
+            } => {
+                let input = b.artifact(artifact)?;
+                if input.role == Role::Fixture {
+                    return Err("cannot execute a byte fixture".into());
+                }
+                for path in at.iter().chain(cwd) {
+                    safe(path)?;
+                }
+                b.bytes(stdin)?;
+                outputs.insert(step.id.clone(), &input.role);
+            }
+            Action::Expect {
+                actual,
+                stdout,
+                stderr,
+                ..
+            } => {
+                if !outputs.contains_key(actual) {
+                    return Err(format!("unknown process observation {actual}"));
+                }
+                b.bytes(stdout)?;
+                b.bytes(stderr)?;
+                assertions += 1;
+            }
+            Action::Compare { actual, reference } => {
+                if outputs.get(actual) != Some(&&Role::Candidate)
+                    || outputs.get(reference) != Some(&&Role::Reference)
+                {
+                    return Err(
+                        "comparison requires earlier candidate and reference observations".into(),
+                    );
+                }
+                assertions += 1;
+            }
+        }
+    }
+    if assertions == 0 {
+        return Err("case lacks an assertion".into());
+    }
+    Ok(())
+}
+fn safe(p: &str) -> Result<(), String> {
+    if normal(p) {
+        Ok(())
+    } else {
+        Err(format!("invalid scenario path {p}"))
+    }
+}
+pub fn check(path: &Path, binding: &Path) -> Result<Checked, String> {
+    let (s, sp): (Suite, _) = load(path)?;
+    let (b, bp): (Bindings, _) = load(binding)?;
+    if s.format != "oddlang-test-v1" || b.format != "oddlang-test-bindings-v1" {
+        return Err("unsupported suite or binding format".into());
+    }
+    iri(&s.id)?;
+    if b.timeout_ms == 0
+        || b.timeout_ms > 3_600_000
+        || b.capture_limit == 0
+        || b.capture_limit > 64 * 1024 * 1024
+    {
+        return Err("invalid process bounds".into());
+    }
+    let root = parent(binding).canonicalize().map_err(|e| e.to_string())?;
+    for (name, a) in &b.artifacts {
+        if name.is_empty()
+            || a.path.as_os_str().is_empty()
+            || a.sha256.len() != 64
+            || !a
+                .sha256
+                .bytes()
+                .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
+        {
+            return Err(format!("invalid artifact pin {name}"));
+        }
+        if a.role == Role::Reference
+            && b.artifacts
+                .values()
+                .any(|c| c.role == Role::Candidate && (c.sha256 == a.sha256 || c.path == a.path))
+        {
+            return Err("reference aliases candidate".into());
+        }
+    }
+    let contract: Contract = serde_json::from_slice(&verified(
+        parent(path),
+        &s.contract.path,
+        &s.contract.sha256,
+    )?)
+    .map_err(|e| e.to_string())?;
+    if contract.format != "oddlang-test-contract-v1" || s.roles.is_empty() || !distinct(&s.roles) {
+        return Err("invalid contract or role selection".into());
+    }
+    let mut required = BTreeSet::new();
+    for role in &s.roles {
+        iri(role)?;
+        let obligations = contract
+            .roles
+            .get(role)
+            .ok_or_else(|| format!("unknown role {role}"))?;
+        if obligations.is_empty() || !distinct(obligations) {
+            return Err(format!("invalid obligations for {role}"));
+        }
+        for ob in obligations {
+            iri(ob)?;
+            required.insert((role.clone(), ob.clone()));
+        }
+    }
+    let mut covered = BTreeSet::new();
+    let mut cases = BTreeMap::new();
+    let mut ids = BTreeSet::new();
+    for t in s.cases {
+        iri(&t.id)?;
+        if !ids.insert(t.id.clone()) || t.covers.is_empty() || !distinct(&t.covers) {
+            return Err(format!(
+                "duplicate case or invalid obligation list {}",
+                t.id
+            ));
+        }
+        for ob in &t.covers {
+            let key = (t.role.clone(), ob.clone());
+            if !required.contains(&key) {
+                return Err(format!("unknown role obligation {key:?}"));
+            }
+            covered.insert(key);
+        }
+        for axes in matrix(t.axes)? {
+            let id = if axes.is_empty() {
+                t.id.clone()
+            } else {
+                format!("{}@{}", t.id, json!(axes))
+            };
+            let mut raw = json!(t.steps);
+            substitute(&mut raw, &axes)?;
+            let steps =
+                serde_json::from_value::<Vec<Step>>(raw).map_err(|e| format!("{id}: {e}"))?;
+            validate_steps(&steps, &b)?;
+            if cases
+                .insert(
+                    id.clone(),
+                    Case {
+                        id,
+                        role: t.role.clone(),
+                        covers: t.covers.clone(),
+                        steps,
+                    },
+                )
+                .is_some()
+            {
+                return Err("duplicate expanded case".into());
+            }
+        }
+    }
+    let missing: Vec<_> = required.difference(&covered).collect();
+    if s.complete && !missing.is_empty() {
+        return Err(format!("uncovered obligations: {}", json!(missing)));
+    }
+    let inventory = json!({"suite":s.id,"suiteSha256":sp,"bindingsSha256":bp,"contractSha256":s.contract.sha256,"artifacts":b.artifacts,"cases":cases.keys().collect::<Vec<_>>(),"uncovered":missing});
+    Ok(Checked {
+        inventory,
+        cases: cases.into_values().collect(),
+        bindings: b,
+        root,
+    })
+}
