@@ -4206,10 +4206,10 @@ w:declarativeTestingPlan a p:Artifact ;
     p:location <../superpowers/plans/2026-11-30-declarative-testing.md> .
 w:standardTextOperations a p:Task ; rdfs:label "Publish portable JSON selection and text prefix operations" ;
     p:milestone w:applicationAssemblyMilestone ; p:source w:declarativeTestingPlan ;
-    p:acceptance "Verify both operations and replacement bindings on an unrelated sensor application." ; p:status p:planned .
+    p:acceptance "Verify both operations and replacement bindings on an unrelated sensor application." ; p:evidence w:standardTextQualification ; p:status p:done .
 w:testingSuiteModel a p:Task ; rdfs:label "Validate portable testing suites" ;
     p:milestone w:applicationAssemblyMilestone ; p:source w:declarativeTestingPlan ;
-    p:acceptance "Validate deterministic cases, independent oracles and role-specific coverage." ; p:status p:planned .
+    p:acceptance "Validate deterministic cases, independent oracles and role-specific coverage." ; p:status p:active .
 w:testingProcessRunner a p:Task ; rdfs:label "Execute isolated byte-exact scenarios" ;
     p:milestone w:applicationAssemblyMilestone ; p:source w:declarativeTestingPlan ;
     p:dependsOn w:testingSuiteModel, w:standardTextOperations ;
@@ -4226,3 +4226,7 @@ w:testingCoverageSurvey a p:Task ; rdfs:label "Measure declarative testing cover
     p:milestone w:applicationAssemblyMilestone ; p:source w:declarativeTestingPlan ;
     p:dependsOn w:testingMarmishMigration ;
     p:acceptance "Publish an obligation inventory and measured coverage, including lifecycle and binary streams." ; p:status p:planned .
+
+w:standardTextQualification a p:Artifact ;
+    rdfs:label "Sensor overlay substitutions and independent standard operation behavior tests" ;
+    p:location <../../tests/application.rs>, <../../providers/rust/oddlang-std-text/tests/text.rs> .

@@ -318,3 +318,114 @@ fn portable_library_serves_multiple_graphs_and_checks_its_pin() {
     fs::write(&library, b"{}").unwrap();
     assert!(check(&app).contains("digest mismatch"));
 }
+
+#[test]
+fn pinned_transform_library_constrains_sensor_binding() {
+    use sha2::{Digest, Sha256};
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let library = fs::read("stdlib/text/library.json").unwrap();
+    let digest: String = Sha256::digest(&library)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    fs::write(dir.join("library.json"), library).unwrap();
+    let mut app = graph();
+    app["imports"] = json!([{"path":"library.json", "sha256":digest}]);
+    let pointer = "urn:oddlang:std:json:pointer-string";
+    let prepend = "urn:oddlang:std:text:prepend";
+    app["routes"][0]["transforms"] = json!([
+        {"operation":pointer,"arguments":["/reading"],"onError":{"exit":1}},
+        {"operation":prepend,"arguments":["温度 "],"onError":{"exit":2}}
+    ]);
+    let mut overlay = binding();
+    overlay["functions"].as_array_mut().unwrap().pop();
+    for (operation, name) in [(pointer, "pointer_string"), (prepend, "prepend")] {
+        overlay["functions"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"operation":operation,"path":["sensor_text",name]}));
+    }
+    let provider_root =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("providers/rust/oddlang-std-text");
+    fs::create_dir_all(dir.join("replacement/src")).unwrap();
+    fs::write(dir.join("replacement/Cargo.toml"), format!("[package]\nname='replacement'\nversion='1.0.0'\nedition='2024'\n[dependencies]\noddlang-std-text={{path={provider_root:?}}}")).unwrap();
+    fs::write(dir.join("replacement/src/lib.rs"), "pub use oddlang_std_text::pointer_string; pub fn prepend(value:String,prefix:&str)->Result<String,()>{Ok([prefix,&value].concat())}").unwrap();
+    fs::create_dir_all(dir.join("src")).unwrap();
+    fs::write(dir.join("src/lib.rs"), r##"pub fn open()->Result<(),()>{Ok(())} pub fn permit()->Result<(),String>{Ok(())} pub fn label()->Result<String,()>{Ok(r#"{"reading":"21°C","other":"18°C"}"#.into())}"##).unwrap();
+    let manifest = format!(
+        "[workspace]\n[package]\nname='meter'\nversion='0.1.0'\nedition='2024'\n[dependencies]\nsensor_text={{package='oddlang-std-text',path={provider_root:?}}}\nreplacement={{path='replacement'}}\n"
+    );
+    write(&dir.join("rust"), &overlay);
+    for (i, (path, label, provider)) in [
+        ("/reading", "温度 ", "sensor_text"),
+        ("/other", "温度 ", "sensor_text"),
+        ("/reading", "reading ", "replacement"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        app["routes"][0]["transforms"][0]["arguments"][0] = json!(path);
+        app["routes"][0]["transforms"][1]["arguments"][0] = json!(label);
+        for binding in &mut overlay["functions"].as_array_mut().unwrap()[3..] {
+            binding["path"][0] = json!(provider);
+        }
+        write(&dir.join("graph"), &app);
+        write(&dir.join("rust"), &overlay);
+        let dest = format!("out-{i}");
+        verify(
+            cli(
+                &["application", "build", "rust", "graph", "rust", &dest],
+                dir,
+            ),
+            0,
+            b"",
+            b"",
+        );
+        let source = fs::read_to_string(dir.join(&dest).join("main.rs")).unwrap();
+        assert!(source.find("::pointer_string;").unwrap() < source.find("::prepend;").unwrap());
+        fs::write(
+            dir.join("Cargo.toml"),
+            format!("{manifest}\n[[bin]]\nname='sensor'\npath='{dest}/main.rs'\n"),
+        )
+        .unwrap();
+        let build = Command::new(env!("CARGO"))
+            .args(["build", "--offline", "--bin", "sensor"])
+            .env("CARGO_TARGET_DIR", dir.join("target"))
+            .current_dir(dir)
+            .output()
+            .unwrap();
+        assert!(
+            build.status.success(),
+            "{}",
+            String::from_utf8_lossy(&build.stderr)
+        );
+        let run = Command::new(
+            dir.join("target/debug")
+                .join(format!("sensor{}", std::env::consts::EXE_SUFFIX)),
+        )
+        .args(["describe", "temperature"])
+        .output()
+        .unwrap();
+        verify(
+            run,
+            3,
+            format!(
+                "{label}{}\n",
+                if path == "/reading" { "21°C" } else { "18°C" }
+            )
+            .as_bytes(),
+            b"",
+        );
+        for token in [path, label, provider] {
+            assert!(source.contains(token));
+        }
+    }
+    app["routes"][0]["transforms"][0]["arguments"] = json!([]);
+    write(&dir.join("graph"), &app);
+    assert!(
+        !cli(&["application", "check", "graph"], dir)
+            .status
+            .success()
+    );
+}

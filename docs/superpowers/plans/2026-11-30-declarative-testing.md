@@ -22,9 +22,9 @@ Proposed new paths below are relative to Oddlang unless labeled Marmish. For eac
 
 ### 1. Publish two standard operations and their Rust bindings
 
-- [ ] Add portable operation declarations in `stdlib/text/library.json` for `urn:oddlang:std:json:pointer-string` and `urn:oddlang:std:text:prepend`. The first consumes JSON text and a pointer, returns text, and distinguishes malformed JSON from a selection that does not yield a string. The second consumes text and a literal prefix and returns their concatenation in display order. The application owns the user-facing error mapping.
-- [ ] Add a standalone, lockable Rust provider under `providers/rust/oddlang-std-text/`. Reuse the existing text-transform ABI and digest-pinned library imports. Verify selection through a deployment overlay, including a replacement provider with the same contract. Consumers should build using a pinned provider dependency with no sibling Oddlang checkout required.
-- [ ] Extend `tests/application.rs` with an unrelated sensor graph. Exercise root selection, escaped pointer segments, Unicode, invalid JSON, absent fields and numeric values. Inspect the two ordered transforms and independently alter each argument. Run `cargo test --locked --test application`.
+- [x] Add portable operation declarations in `stdlib/text/library.json` for `urn:oddlang:std:json:pointer-string` and `urn:oddlang:std:text:prepend`. The first consumes JSON text and a pointer, returns text, and distinguishes malformed JSON from a selection that does not yield a string. The second consumes text and a literal prefix and returns their concatenation in display order. The application owns the user-facing error mapping.
+- [x] Add a standalone, lockable Rust provider under `providers/rust/oddlang-std-text/`. Reuse the existing text-transform ABI and digest-pinned library imports. Verify selection through a deployment overlay, including a replacement provider with the same contract. Consumers should build using a pinned provider dependency with no sibling Oddlang checkout required.
+- [x] Extend `tests/application.rs` with an unrelated sensor graph. Exercise root selection, escaped pointer segments, Unicode, invalid JSON, absent fields and numeric values. Inspect the two ordered transforms and independently alter each argument. Run `cargo test --locked --test application`.
 
 ### 2. Define the suite ontology and validate it without running effects
 
