@@ -4251,3 +4251,12 @@ w:testingSuiteModel p:evidence w:testingIndependentWitness .
 w:testingProcessChecks rdfs:comment "Checked lifecycle failure captures, group cleanup, stopped-process fixture mutation and ambient compiler-wrapper rejection on macOS ARM64." .
 w:controlApplicationProjection a p:Artifact ; rdfs:label "Portable typed context control graph and per-entry Rust projection with pinned operation fragments" ; p:location <../language/control-application.md>, <../../tests/control_application.rs> .
 w:assemblyLowering p:evidence w:controlApplicationProjection .
+
+w:marmishNativeAssemblyExtensions a p:Decision ;
+    rdfs:label "Expose narrow Marmish-native operations for the three executable roles" ;
+    p:source w:declarativeTestingPlan ;
+    rdfs:comment "The application graph selects command routes, manages the runtime and invokes existing native operations. Marmish-specific adapters live in the Marmish crate. The control graph compiler and test runner remain reusable." .
+w:marmishThreeRoleAssembly a p:Artifact ;
+    rdfs:label "Full application, bindings and independent CLI and worker scenarios" ;
+    p:location <https://github.com/Epiphytic/marmish/tree/30667b1/oddlang/application/full> .
+w:declarativeArtifactQualification p:evidence w:marmishThreeRoleAssembly .
