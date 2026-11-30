@@ -36,3 +36,10 @@ Use `start` with a named executable artifact, `argv`, an optional explicit `env`
 | cancel | Kill the case-owned process group, collect its remaining output and reap its leader. |
 
 Every started process requires one terminal step. Pass the ID of `finish` or `cancel` to `expect` or `compare`. An integer status checks an exit code. A status such as `{"signal":9}` checks termination by a specific signal. Stream transfer drains both processes' channels while forwarding and enforces the deployment's per-channel capture limit. A failed step triggers cleanup of all remaining groups before the runner removes their case directory.
+
+On a lifecycle timeout or capture overflow, the failing step's `failureObservations` maps each interrupted start-step ID to its bounded stdout and stderr prefixes, lengths and SHA-256 digests. Its status records the reason capture ended (`timeout` or `capture-limit`). This preserves evidence from both endpoints when a stream fails mid-transfer.
+
+
+Each role obligation requires a case with an assertion on a candidate observation. A separate reference or fixture-only observation can provide additional evidence within that case. Contract, suite and binding documents reject duplicate JSON members. Finish or cancel all live processes before the runner changes fixtures or builds a derived package.
+
+The Cargo provider starts with a fresh environment and a private target directory. By default it forwards `PATH`, `HOME`, Cargo and rustup home, rustup toolchain, temporary directory, Apple SDK and deployment target, developer directory, and the self-hosted runner execution identifier. Declare other build variables in the deployment binding; ambient `RUSTFLAGS` and compiler wrappers are omitted.

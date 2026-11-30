@@ -37,10 +37,12 @@ pub(super) struct Exports {
     pub transforms: BTreeMap<String, usize>,
 }
 
-pub(super) fn load(graph: &Path, mut imports: Vec<Import>) -> Result<Exports, String> {
-    if imports.is_empty() {
-        return Ok(Exports::default());
-    }
+/// Read each confined module exactly once, after verifying its pin.
+pub(super) fn for_each_import(
+    graph: &Path,
+    mut imports: Vec<Import>,
+    mut consume: impl FnMut(&str, &[u8]) -> Result<(), String>,
+) -> Result<(), String> {
     let base = graph
         .parent()
         .filter(|path| !path.as_os_str().is_empty())
@@ -49,7 +51,6 @@ pub(super) fn load(graph: &Path, mut imports: Vec<Import>) -> Result<Exports, St
     if imports.windows(2).any(|pair| pair[0].path == pair[1].path) {
         return Err("duplicate application library path".into());
     }
-    let mut exports = Exports::default();
     for import in imports {
         let path = contained(base, &import.path)?;
         let bytes = read_input(&path)?;
@@ -59,14 +60,22 @@ pub(super) fn load(graph: &Path, mut imports: Vec<Import>) -> Result<Exports, St
                 import.path
             ));
         }
+        consume(&import.path, &bytes)?;
+    }
+    Ok(())
+}
+
+pub(super) fn load(graph: &Path, imports: Vec<Import>) -> Result<Exports, String> {
+    let mut exports = Exports::default();
+    for_each_import(graph, imports, |name, bytes| {
         let library: Library =
-            serde_json::from_slice(&bytes).map_err(|error| format!("{}: {error}", import.path))?;
+            serde_json::from_slice(bytes).map_err(|error| format!("{name}: {error}"))?;
         if library.format != "oddlang-application-library-v1"
             || (library.operations.is_empty() && library.transforms.is_empty())
         {
             return Err(format!(
                 "expected an application operation library at {}",
-                import.path
+                name
             ));
         }
         exports.operations.extend(library.operations);
@@ -87,6 +96,7 @@ pub(super) fn load(graph: &Path, mut imports: Vec<Import>) -> Result<Exports, St
                 return Err(format!("duplicate application transform {}", transform.id));
             }
         }
-    }
+        Ok(())
+    })?;
     Ok(exports)
 }

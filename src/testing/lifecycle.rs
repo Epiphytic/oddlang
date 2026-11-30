@@ -8,7 +8,7 @@ use rustix::{
     process::{Pid, WaitId, WaitIdOptions, waitid},
 };
 use std::{
-    collections::HashMap,
+    collections::{BTreeMap, HashMap},
     io::{self, Read, Write},
     os::unix::process::CommandExt,
     process::{ChildStderr, ChildStdin, ChildStdout, Command, Stdio},
@@ -39,11 +39,17 @@ impl<Pipe: AsFd + Read> Capture<Pipe> {
                 self.eof = true;
                 Ok(true)
             }
-            Ok(n) if n <= limit - self.bytes.len() => {
-                self.bytes.extend_from_slice(&chunk[..n]);
+            Ok(n) => {
+                let retained = n.min(limit - self.bytes.len());
+                self.bytes.extend_from_slice(&chunk[..retained]);
+                if retained < n {
+                    return Err(io::Error::new(
+                        io::ErrorKind::FileTooLarge,
+                        "process capture limit exceeded",
+                    ));
+                }
                 Ok(true)
             }
-            Ok(_) => Err(io::Error::other("process capture limit exceeded")),
             Err(e)
                 if matches!(
                     e.kind(),
@@ -54,6 +60,11 @@ impl<Pipe: AsFd + Read> Capture<Pipe> {
             }
             Err(e) => Err(e),
         }
+    }
+    /// Collect bytes already buffered in the pipe at failure, up to the bound.
+    fn into_prefix(mut self, limit: usize) -> Vec<u8> {
+        while self.bytes.len() < limit && matches!(self.read(limit), Ok(true)) {}
+        self.bytes
     }
 }
 struct Running {
@@ -190,11 +201,42 @@ impl Processes {
             tick(deadline, progress, "stream")?;
         }
     }
+    /// A deadline or overflow ends the entire case. Preserve the prefix from
+    /// every open stream, including the other endpoint of a failed transfer.
+    pub fn interrupt(&mut self, reason: io::ErrorKind) -> BTreeMap<String, Observation> {
+        if !matches!(
+            reason,
+            io::ErrorKind::TimedOut | io::ErrorKind::FileTooLarge
+        ) {
+            return BTreeMap::new();
+        }
+        for job in self.jobs.values() {
+            let _ = job.group.kill();
+        }
+        self.jobs
+            .drain()
+            .map(|(id, job)| {
+                let status = if reason == io::ErrorKind::TimedOut {
+                    Status::Timeout
+                } else {
+                    Status::CaptureLimit
+                };
+                (
+                    id,
+                    Observation {
+                        status,
+                        stdout: job.out.into_prefix(self.limit),
+                        stderr: job.err.into_prefix(self.limit),
+                    },
+                )
+            })
+            .collect()
+    }
     pub fn finish(&mut self, id: &str, cancel: bool) -> io::Result<Observation> {
         let deadline = Instant::now() + self.timeout;
-        let mut job = self
+        let job = self
             .jobs
-            .remove(id)
+            .get_mut(id)
             .ok_or_else(|| io::Error::other("unknown running process"))?;
         if cancel {
             job.group.kill()?
@@ -216,6 +258,10 @@ impl Processes {
                             .ok_or_else(|| io::Error::other("unknown process status"))?,
                     )
                 };
+                let job = self
+                    .jobs
+                    .remove(id)
+                    .expect("process stays registered until completion");
                 return Ok(Observation {
                     status,
                     stdout: job.out.bytes,

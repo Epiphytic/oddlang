@@ -29,6 +29,23 @@ pub fn build(
     fs::copy(lock, root.join("Cargo.lock")).map_err(|e| e.to_string())?;
     crate::application::build_rust(graph, overlay, &root.join(&config.source_dir))?;
     let mut cmd = Command::new(cargo);
+    cmd.env_clear();
+    for key in [
+        "PATH",
+        "HOME",
+        "CARGO_HOME",
+        "RUSTUP_HOME",
+        "RUSTUP_TOOLCHAIN",
+        "TMPDIR",
+        "DEVELOPER_DIR",
+        "SDKROOT",
+        "MACOSX_DEPLOYMENT_TARGET",
+        "EPIPHYTIC_EXECUTION_ID",
+    ] {
+        if let Some(value) = std::env::var_os(key) {
+            cmd.env(key, value);
+        }
+    }
     cmd.current_dir(root).envs(&config.env).args([
         "build",
         "--offline",

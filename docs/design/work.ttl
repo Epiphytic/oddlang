@@ -4245,3 +4245,9 @@ w:declarativeLifecycleChecks a p:Artifact ; rdfs:label "Native process-group rea
 w:declarativeArtifactQualification a p:Task ; rdfs:label "Build iteration-numbered Marmish archives and qualify the distributed binaries across supported release targets" ;
     p:milestone w:applicationAssemblyMilestone ; p:source w:declarativeTestingPlan ; p:dependsOn w:testingCoverageSurvey ;
     p:acceptance "Manual CI builds for macOS ARM64 and Linux ARM64/x64, verifies exact downloads, and runs the comprehensive native and installed gates with evidence or concrete blockers." ; p:status p:active .
+
+w:testingIndependentWitness a p:Finding ; rdfs:label "Reference-only assertions and duplicate contract object keys could hide untested candidate obligations" ; p:source w:testingModelChecks .
+w:testingSuiteModel p:evidence w:testingIndependentWitness .
+w:testingProcessChecks rdfs:comment "Checked lifecycle failure captures, group cleanup, stopped-process fixture mutation and ambient compiler-wrapper rejection on macOS ARM64." .
+w:controlApplicationProjection a p:Artifact ; rdfs:label "Portable typed context control graph and per-entry Rust projection with pinned operation fragments" ; p:location <../language/control-application.md>, <../../tests/control_application.rs> .
+w:assemblyLowering p:evidence w:controlApplicationProjection .

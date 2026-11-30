@@ -149,6 +149,7 @@ fn derives_sensor_build_and_rejects_tampered_import() {
         json!({"format":"oddlang-test-v1","id":"urn:sensor:controls","contract":{"path":"contract","sha256":pin(&dir.join("contract"))},"roles":["urn:role:observer"],"complete":true,"cases":[{"role":"urn:role:observer","id":"urn:test:controls","covers":["urn:sensor:control"],"steps":steps}]}),
     );
     let run = Command::new(env!("CARGO_BIN_EXE_oddlang"))
+        .env("RUSTC_WRAPPER", dir.join("unwanted-wrapper"))
         .current_dir(dir)
         .args(["test", "run", "suite", "bindings", "--report", "report"])
         .output()

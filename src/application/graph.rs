@@ -94,8 +94,9 @@ pub(super) struct Graph {
 }
 
 impl Graph {
-    pub fn load(path: &Path) -> Result<Self, String> {
-        let mut doc: Document = super::read(path)?;
+    pub(super) fn decode(path: &Path, bytes: &[u8]) -> Result<Self, String> {
+        let mut doc: Document =
+            serde_json::from_slice(bytes).map_err(|e| format!("{}: {e}", path.display()))?;
         if doc.format != "oddlang-application-v1" || doc.routes.is_empty() {
             return Err("expected oddlang-application-v1 with at least one route".into());
         }

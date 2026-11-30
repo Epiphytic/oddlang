@@ -71,14 +71,33 @@ fn local(root: &Path, name: &str) -> Result<PathBuf, String> {
 fn encoded(bytes: &[u8]) -> Value {
     json!({"bytes":bytes.len(),"sha256":digest(bytes),"base64":STANDARD.encode(bytes)})
 }
+fn encoded_observation(o: &Observation) -> Value {
+    json!({"status":o.status,"stdout":encoded(&o.stdout),"stderr":encoded(&o.stderr)})
+}
+
+fn lifecycle_failure(
+    error: io::Error,
+    jobs: &mut super::lifecycle::Processes,
+    row: &mut Value,
+) -> String {
+    let interrupted = jobs.interrupt(error.kind());
+    if !interrupted.is_empty() {
+        row["failureObservations"] = Value::Object(
+            interrupted
+                .into_iter()
+                .map(|(id, o)| (id, encoded_observation(&o)))
+                .collect(),
+        );
+    }
+    error.to_string()
+}
 fn record(
     row: &mut Value,
     o: Observation,
     id: &str,
     observations: &mut BTreeMap<String, Observation>,
 ) -> Result<(), String> {
-    row["observation"] =
-        json!({"status":o.status,"stdout":encoded(&o.stdout),"stderr":encoded(&o.stderr)});
+    row["observation"] = encoded_observation(&o);
     if matches!(o.status, Status::Timeout | Status::CaptureLimit) {
         return Err(format!("incomplete process observation: {:?}", o.status));
     }
@@ -133,16 +152,18 @@ fn scenario(s: &Checked, case: &Case) -> Result<Value, String> {
                     timeout_ms,
                 } => {
                     jobs.ready(process, channel, &bytes(prefix, s)?, *timeout_ms)
-                        .map_err(|e| e.to_string())?;
+                        .map_err(|e| lifecycle_failure(e, &mut jobs, &mut row))?;
                 }
                 Action::Stream { from, to } => {
-                    row["bytesForwarded"] =
-                        json!(jobs.stream(from, to).map_err(|e| e.to_string())?);
+                    row["bytesForwarded"] = json!(
+                        jobs.stream(from, to)
+                            .map_err(|e| lifecycle_failure(e, &mut jobs, &mut row))?
+                    );
                 }
                 Action::Finish { process } | Action::Cancel { process } => {
                     let obs = jobs
                         .finish(process, matches!(step.action, Action::Cancel { .. }))
-                        .map_err(|e| e.to_string())?;
+                        .map_err(|e| lifecycle_failure(e, &mut jobs, &mut row))?;
                     record(&mut row, obs, &step.id, &mut observations)?;
                 }
                 Action::ReplaceArgument {

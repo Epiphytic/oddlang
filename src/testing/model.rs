@@ -318,13 +318,25 @@ impl Bindings {
 fn validate_steps(steps: &[Step], b: &Bindings) -> Result<(), String> {
     let mut ids = BTreeSet::new();
     let mut outputs = Names::new();
-    let mut assertions = 0;
+    let mut checked_candidate = false;
     let mut live = Names::new();
     let mut piped = BTreeSet::new();
     let mut builds = BTreeSet::new();
     for step in steps {
         if step.id.is_empty() || !ids.insert(&step.id) {
             return Err(format!("duplicate or empty step {}", step.id));
+        }
+        if !live.is_empty()
+            && matches!(
+                &step.action,
+                Action::Copy { .. }
+                    | Action::Omit { .. }
+                    | Action::Append { .. }
+                    | Action::ReplaceArgument { .. }
+                    | Action::Build { .. }
+            )
+        {
+            return Err("fixture changes and builds require stopped processes".into());
         }
         match &step.action {
             Action::Start { artifact, cwd, .. } => {
@@ -425,7 +437,6 @@ fn validate_steps(steps: &[Step], b: &Bindings) -> Result<(), String> {
                 }
                 b.bytes(input)?;
                 b.bytes(expected)?;
-                assertions += 1;
             }
             Action::Copy { artifact, to } => {
                 b.artifact(artifact)?;
@@ -460,7 +471,7 @@ fn validate_steps(steps: &[Step], b: &Bindings) -> Result<(), String> {
                 }
                 b.bytes(stdout)?;
                 b.bytes(stderr)?;
-                assertions += 1;
+                checked_candidate |= outputs[actual] == &Role::Candidate;
             }
             Action::Compare { actual, reference } => {
                 if outputs.get(actual) != Some(&&Role::Candidate)
@@ -470,15 +481,15 @@ fn validate_steps(steps: &[Step], b: &Bindings) -> Result<(), String> {
                         "comparison requires earlier candidate and reference observations".into(),
                     );
                 }
-                assertions += 1;
+                checked_candidate = true;
             }
         }
     }
     if !live.is_empty() {
         return Err("case must finish or cancel every process".into());
     }
-    if assertions == 0 {
-        return Err("case lacks an assertion".into());
+    if !checked_candidate {
+        return Err("case lacks an assertion on a candidate observation".into());
     }
     Ok(())
 }
@@ -523,11 +534,11 @@ pub fn check(path: &Path, binding: &Path) -> Result<Checked, String> {
             return Err("reference aliases candidate".into());
         }
     }
-    let contract: Contract = serde_json::from_slice(&verified(
+    let contract: Contract = serde_json::from_value(crate::providers::document(&verified(
         parent(path),
         &s.contract.path,
         &s.contract.sha256,
-    )?)
+    )?)?)
     .map_err(|e| e.to_string())?;
     if contract.format != "oddlang-test-contract-v1" || s.roles.is_empty() || !distinct(&s.roles) {
         return Err("invalid contract or role selection".into());

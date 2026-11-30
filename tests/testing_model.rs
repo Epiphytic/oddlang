@@ -3,8 +3,10 @@ use sha2::{Digest, Sha256};
 use std::{fs, process::Command};
 
 fn check(suite: &Value, bindings: &Value) -> (bool, String) {
+    check_contract(suite,bindings,br#"{"format":"oddlang-test-contract-v1","roles":{"urn:role:display":["urn:display:text","urn:display:status"]}}"#)
+}
+fn check_contract(suite: &Value, bindings: &Value, contract: &[u8]) -> (bool, String) {
     let dir = tempfile::tempdir().unwrap();
-    let contract=br#"{"format":"oddlang-test-contract-v1","roles":{"urn:role:display":["urn:display:text","urn:display:status"]}}"#;
     fs::write(dir.path().join("contract.json"), contract).unwrap();
     let mut suite = suite.clone();
     suite["contract"] = json!({"path":"contract.json","sha256":Sha256::digest(contract).iter().map(|b|format!("{b:02x}")).collect::<String>()});
@@ -50,6 +52,29 @@ fn expands_and_validates_role_obligations_and_oracles() {
     let mut changed = spec.clone();
     changed["cases"][0]["steps"][1]["actual"] = json!("missing");
     assert!(!check(&changed, &binding).0);
+    let duplicate_role=br#"{"format":"oddlang-test-contract-v1","roles":{"urn:role:display":["urn:hidden"],"urn:role:display":["urn:display:text","urn:display:status"]}}"#;
+    assert!(!check_contract(&spec, &binding, duplicate_role).0);
+    let mut reference_only = binding.clone();
+    reference_only["artifacts"]["candidate"]["role"] = json!("reference");
+    assert!(!check(&spec, &reference_only).0);
+    let mut unrelated = spec.clone();
+    unrelated["cases"][0]["steps"][1] = json!({"kind":"observe","id":"fixture-only","provider":"decoder","input":"QQ==","expected":"A"});
+    let mut decoder = binding.clone();
+    decoder["observers"] =
+        json!({"decoder":{"capability":"urn:oddlang:test:decode-base64","version":"1"}});
+    assert!(!check(&unrelated, &decoder).0);
+    let mut changing_layout = spec.clone();
+    changing_layout["cases"][0]["steps"] = json!([
+        {"kind":"start","id":"job","artifact":"candidate","argv":[]},
+        {"kind":"copy","id":"unsafe-overlap","artifact":"candidate","to":"fixture"},
+        {"kind":"cancel","id":"read","process":"job"},
+        {"kind":"expect","id":"end","actual":"read","status":0,"stdout":"","stderr":""}
+    ]);
+    let (ok, diagnostic) = check(&changing_layout, &binding);
+    assert!(
+        !ok && diagnostic.contains("stopped processes"),
+        "{diagnostic}"
+    );
     let mut aliases = binding.clone();
     aliases["artifacts"]["oracle"] = aliases["artifacts"]["candidate"].clone();
     aliases["artifacts"]["oracle"]["role"] = json!("reference");

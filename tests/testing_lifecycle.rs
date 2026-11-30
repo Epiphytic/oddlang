@@ -100,7 +100,10 @@ fn explicit_cancellation_and_deadline_cleanup() {
             .success()
     };
     assert!(!alive());
-    let never_ready = format!("echo $$ > '{}'; exec sleep 30", pid.display());
+    let never_ready = format!(
+        "echo $$ > '{}'; printf test; printf RE >&2; exec sleep 30",
+        pid.display()
+    );
     let (ok, report) = run(
         json!([start("child",&never_ready),ready("wait","child","READY"),{"id":"cancelled","kind":"cancel","process":"child"},{"id":"expect","kind":"expect","actual":"cancelled","status":0,"stdout":"","stderr":""}]),
         128,
@@ -111,6 +114,10 @@ fn explicit_cancellation_and_deadline_cleanup() {
             .unwrap()
             .contains("timeout")
     );
+    let timed_out = &report["cases"][0]["steps"][1]["failureObservations"]["child"];
+    assert_eq!(timed_out["status"], "timeout");
+    assert_eq!(timed_out["stdout"]["base64"], "dGVzdA==");
+    assert_eq!(timed_out["stderr"]["base64"], "UkU=");
     assert!(!alive());
 }
 #[test]
@@ -133,6 +140,20 @@ fn streaming_over_capture_budget_fails_and_cleans_both_process_groups() {
             .unwrap()
             .contains("capture limit")
     );
+    let observations = &report["cases"][0]["steps"][3]["failureObservations"];
+    for process in ["src", "sink"] {
+        assert_eq!(observations[process]["status"], "capture-limit");
+    }
+    assert_eq!(observations["src"]["stdout"]["bytes"], 64);
+    let expected: Vec<u8> = b"1234567890".iter().copied().cycle().take(64).collect();
+    assert_eq!(
+        observations["src"]["stdout"]["sha256"],
+        Sha256::digest(&expected)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>()
+    );
+    assert_eq!(observations["sink"]["stderr"]["base64"], "UkVBRFk=");
     for p in [sink, source] {
         assert!(
             !Command::new("kill")
@@ -142,5 +163,60 @@ fn streaming_over_capture_budget_fails_and_cleans_both_process_groups() {
                 .status
                 .success()
         );
+    }
+}
+
+#[test]
+fn finish_retains_both_channel_prefixes_after_overflow() {
+    let (ok, report) = run(
+        json!([
+            start("child","printf HELL >&2; printf 123456789"),
+            {"id":"end","kind":"finish","process":"child"},
+            {"id":"verify","kind":"expect","actual":"end","stdout":"","stderr":"","status":0}
+        ]),
+        4,
+    );
+    assert!(!ok);
+    let p = &report["cases"][0]["steps"][1]["failureObservations"]["child"];
+    assert_eq!(p["status"], "capture-limit");
+    assert_eq!(p["stdout"]["base64"], "MTIzNA==");
+    assert_eq!(p["stderr"]["base64"], "SEVMTA==");
+}
+
+#[test]
+fn finish_deadline_preserves_partial_binary_output() {
+    let (ok, report) = run(
+        json!([
+            start("worker","printf '\\377\\000'; printf busy >&2; exec sleep 30"),
+            {"id":"wait","kind":"finish","process":"worker"},
+            {"id":"verify","kind":"expect","actual":"wait","stdout":"","stderr":"","status":0}
+        ]),
+        8,
+    );
+    let seen = &report["cases"][0]["steps"][1]["failureObservations"]["worker"];
+    assert!(!ok);
+    assert_eq!(seen["status"], "timeout");
+    assert_eq!(seen["stdout"]["base64"], "/wA=");
+    assert_eq!(seen["stderr"]["base64"], "YnVzeQ==");
+}
+
+#[test]
+fn stream_deadline_preserves_bytes_from_both_running_endpoints() {
+    let (ok, report) = run(
+        json!([
+            start("source","printf '\\377\\000'; exec sleep 30"),
+            start("sink","exec /bin/cat"),
+            {"id":"pipe","kind":"stream","from":"source","to":"sink"},
+            {"id":"sent","kind":"finish","process":"source"},
+            {"id":"received","kind":"finish","process":"sink"},
+            {"id":"verify","kind":"expect","actual":"received","stdout":"","stderr":"","status":0}
+        ]),
+        8,
+    );
+    assert!(!ok);
+    let seen = &report["cases"][0]["steps"][2]["failureObservations"];
+    for id in ["source", "sink"] {
+        assert_eq!(seen[id]["status"], "timeout");
+        assert_eq!(seen[id]["stdout"]["base64"], "/wA=");
     }
 }
