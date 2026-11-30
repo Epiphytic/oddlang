@@ -4190,3 +4190,13 @@ w:assemblyFlowView a p:Artifact ;
 w:assemblyGraph p:evidence w:assemblyFirstProjection .
 w:assemblyLowering p:evidence w:assemblyUnrelatedCaller .
 w:assemblyReporting p:evidence w:assemblyFlowView .
+
+w:assemblyNativeInventory a p:Artifact ;
+    rdfs:label "Three upstream Marmish roles, 31 explicit command variants and additional lifecycle modes" ;
+    p:location <https://github.com/Epiphytic/marmish/blob/1e8b30928b7faa389b2c9063ae49b4b6748f2c4e/oddlang/application/inventory.json> .
+w:assemblyNativeMetadataReceipt a p:Artifact ;
+    rdfs:label "Twelve Apple Silicon macOS byte and exit-status comparisons on the generated release-info and version routes for both frontend names and two executable layouts" ;
+    p:location <https://github.com/Epiphytic/marmish/blob/1e8b30928b7faa389b2c9063ae49b4b6748f2c4e/docs/validation/oddlang-release-info.json> .
+w:assemblyInventory p:evidence w:assemblyNativeInventory .
+w:assemblyMarmishFlows p:evidence w:assemblyNativeMetadataReceipt .
+w:assemblyQualification p:evidence w:assemblyNativeMetadataReceipt .
