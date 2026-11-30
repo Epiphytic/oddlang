@@ -4200,3 +4200,29 @@ w:assemblyNativeMetadataReceipt a p:Artifact ;
 w:assemblyInventory p:evidence w:assemblyNativeInventory .
 w:assemblyMarmishFlows p:evidence w:assemblyNativeMetadataReceipt .
 w:assemblyQualification p:evidence w:assemblyNativeMetadataReceipt .
+
+w:declarativeTestingPlan a p:Artifact ;
+    rdfs:label "Standard operations and declarative application testing plan" ;
+    p:location <../superpowers/plans/2026-11-30-declarative-testing.md> .
+w:standardTextOperations a p:Task ; rdfs:label "Publish portable JSON selection and text prefix operations" ;
+    p:milestone w:applicationAssemblyMilestone ; p:source w:declarativeTestingPlan ;
+    p:acceptance "Verify both operations and replacement bindings on an unrelated sensor application." ; p:status p:planned .
+w:testingSuiteModel a p:Task ; rdfs:label "Validate portable testing suites" ;
+    p:milestone w:applicationAssemblyMilestone ; p:source w:declarativeTestingPlan ;
+    p:acceptance "Validate deterministic cases, independent oracles and role-specific coverage." ; p:status p:planned .
+w:testingProcessRunner a p:Task ; rdfs:label "Execute isolated byte-exact scenarios" ;
+    p:milestone w:applicationAssemblyMilestone ; p:source w:declarativeTestingPlan ;
+    p:dependsOn w:testingSuiteModel, w:standardTextOperations ;
+    p:acceptance "Produce evidence for the unrelated application including binary output, status, deadline and cleanup checks." ; p:status p:planned .
+w:testingExtensions a p:Task ; rdfs:label "Replay mutations and bind test providers" ;
+    p:milestone w:applicationAssemblyMilestone ; p:source w:declarativeTestingPlan ;
+    p:dependsOn w:testingProcessRunner ;
+    p:acceptance "Verify graph mutation, Cargo rebuild and bounded Wasm observations." ; p:status p:planned .
+w:testingMarmishMigration a p:Task ; rdfs:label "Replace handwritten Rust in the Marmish assembly branch" ;
+    p:milestone w:applicationAssemblyMilestone ; p:source w:declarativeTestingPlan ;
+    p:dependsOn w:testingExtensions ;
+    p:acceptance "Reproduce twelve reference comparisons, two rejection cases and three controls from a clean checkout with zero project-authored Rust added." ; p:status p:planned .
+w:testingCoverageSurvey a p:Task ; rdfs:label "Measure declarative testing coverage" ;
+    p:milestone w:applicationAssemblyMilestone ; p:source w:declarativeTestingPlan ;
+    p:dependsOn w:testingMarmishMigration ;
+    p:acceptance "Publish an obligation inventory and measured coverage, including lifecycle and binary streams." ; p:status p:planned .
