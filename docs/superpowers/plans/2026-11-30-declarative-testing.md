@@ -40,9 +40,9 @@ Proposed new paths below are relative to Oddlang unless labeled Marmish. For eac
 
 ### 4. Support graph mutations, native builds and extension providers
 
-- [ ] In `src/testing/mutation.rs`, declare edits to disposable inputs by stable operation ID and argument position, with an expected match count. Support a byte append to a pinned import. Return a derived fixture identity. In `src/testing/providers/cargo.rs`, bind regenerate/build actions to the existing Oddlang CLI and locked offline Cargo build, selecting the artifact from compiler output. Keep Cargo target, toolchain and paths out of the scenario vocabulary.
-- [ ] Define a versioned extension operation interface for typed input, observation or diagnostic in `src/testing/providers/mod.rs`. Reuse the pinned Wasm provider host for a bounded pure observation such as decoding a fixture; the host owns filesystem and process effects. Permit replacement by provider ID and lock. Validate declared capabilities before invocation.
-- [ ] In `tests/testing_providers.rs`, replay a tamper rejection and a changed-field build; reject unexpected edit counts, a changed provider digest and an undeclared import. Compare a built-in and a Wasm observation on identical bytes. Run `cargo test --locked --test testing_providers`.
+- [x] In `src/testing/mutation.rs`, declare edits to disposable inputs by stable operation ID and argument position, with an expected match count. Support a byte append to a pinned import. Return a derived fixture identity. In `src/testing/providers/cargo.rs`, bind regenerate/build actions to the existing Oddlang CLI and locked offline Cargo build, selecting the artifact from compiler output. Keep Cargo target, toolchain and paths out of the scenario vocabulary.
+- [x] Define a versioned extension operation interface for typed input, observation or diagnostic in `src/testing/providers/mod.rs`. Reuse the pinned Wasm provider host for a bounded pure observation such as decoding a fixture; the host owns filesystem and process effects. Permit replacement by provider ID and lock. Validate declared capabilities before invocation.
+- [x] In `tests/testing_providers.rs`, replay a tamper rejection and a changed-field build; reject unexpected edit counts, a changed provider digest and an undeclared import. Compare a built-in and a Wasm observation on identical bytes. Run `cargo test --locked --test testing_providers`.
 
 ### 5. Migrate Marmish and retire the three handwritten files
 

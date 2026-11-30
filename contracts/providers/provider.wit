@@ -11,3 +11,8 @@ world generate {
 world recover {
     export recover: func(request: list<u8>) -> list<u8>;
 }
+
+/// A pure test observer returns a single bounded observation artifact.
+world observe {
+    export observe: func(request: list<u8>) -> list<u8>;
+}

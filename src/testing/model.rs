@@ -60,6 +60,30 @@ pub struct Step {
 #[derive(Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum Action {
+    ReplaceArgument {
+        path: String,
+        operation: String,
+        index: usize,
+        value: String,
+        matches: usize,
+    },
+    Append {
+        path: String,
+        bytes: Bytes,
+    },
+    Build {
+        provider: String,
+        graph: String,
+    },
+    InvokeBuilt {
+        build: String,
+        argv: Vec<String>,
+    },
+    Observe {
+        provider: String,
+        input: Bytes,
+        expected: Bytes,
+    },
     Copy {
         artifact: String,
         to: String,
@@ -118,9 +142,34 @@ pub struct Artifact {
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Build {
+    pub manifest: String,
+    pub lock: String,
+    pub overlay: String,
+    pub cargo: String,
+    pub source_dir: String,
+    pub binary: String,
+    pub target: Option<String>,
+    #[serde(default)]
+    pub env: Names<String>,
+    pub timeout_ms: u64,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Observer {
+    pub capability: String,
+    pub version: String,
+    pub registry: Option<String>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct Bindings {
     format: String,
     pub artifacts: Names<Artifact>,
+    #[serde(default)]
+    pub builds: Names<Build>,
+    #[serde(default)]
+    pub observers: Names<Observer>,
     #[serde(default = "deadline")]
     pub timeout_ms: u64,
     #[serde(default = "capture")]
@@ -231,11 +280,70 @@ fn validate_steps(steps: &[Step], b: &Bindings) -> Result<(), String> {
     let mut ids = BTreeSet::new();
     let mut outputs = Names::new();
     let mut assertions = 0;
+    let mut builds = BTreeSet::new();
     for step in steps {
         if step.id.is_empty() || !ids.insert(&step.id) {
             return Err(format!("duplicate or empty step {}", step.id));
         }
         match &step.action {
+            Action::ReplaceArgument {
+                path,
+                operation,
+                matches,
+                ..
+            } => {
+                safe(path)?;
+                iri(operation)?;
+                if *matches == 0 {
+                    return Err("invalid mutation count".into());
+                }
+            }
+            Action::Append { path, bytes } => {
+                safe(path)?;
+                b.bytes(bytes)?;
+            }
+            Action::Build { provider, graph } => {
+                safe(graph)?;
+                let config = b.builds.get(provider).ok_or("unknown build provider")?;
+                for artifact in [
+                    &config.manifest,
+                    &config.lock,
+                    &config.overlay,
+                    &config.cargo,
+                ] {
+                    b.artifact(artifact)?;
+                }
+                safe(&config.source_dir)?;
+                if config.timeout_ms == 0 || config.timeout_ms > 3_600_000 {
+                    return Err("invalid build deadline".into());
+                }
+                builds.insert(&step.id);
+            }
+            Action::InvokeBuilt { build, .. } => {
+                if !builds.contains(build) {
+                    return Err("unknown build result".into());
+                }
+                outputs.insert(step.id.clone(), &Role::Candidate);
+            }
+            Action::Observe {
+                provider,
+                input,
+                expected,
+            } => {
+                let o = b
+                    .observers
+                    .get(provider)
+                    .ok_or("unknown observation provider")?;
+                if o.capability != "urn:oddlang:test:decode-base64" || o.version != "1" {
+                    return Err("unknown observation signature".into());
+                }
+                if let Some(pin) = &o.registry {
+                    b.artifact(pin)?;
+                }
+                b.bytes(input)?;
+                b.bytes(expected)?;
+                assertions += 1;
+            }
             Action::Copy { artifact, to } => {
                 b.artifact(artifact)?;
                 safe(to)?;

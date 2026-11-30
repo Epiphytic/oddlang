@@ -4217,11 +4217,11 @@ w:testingProcessRunner a p:Task ; rdfs:label "Execute isolated byte-exact scenar
 w:testingExtensions a p:Task ; rdfs:label "Replay mutations and bind test providers" ;
     p:milestone w:applicationAssemblyMilestone ; p:source w:declarativeTestingPlan ;
     p:dependsOn w:testingProcessRunner ;
-    p:acceptance "Verify graph mutation, Cargo rebuild and bounded Wasm observations." ; p:status p:active .
+    p:acceptance "Verify graph mutation, Cargo rebuild and bounded Wasm observations." ; p:evidence w:testingProviderChecks ; p:status p:done .
 w:testingMarmishMigration a p:Task ; rdfs:label "Replace handwritten Rust in the Marmish assembly branch" ;
     p:milestone w:applicationAssemblyMilestone ; p:source w:declarativeTestingPlan ;
     p:dependsOn w:testingExtensions ;
-    p:acceptance "Reproduce twelve reference comparisons, two rejection cases and three controls from a clean checkout with zero project-authored Rust added." ; p:status p:planned .
+    p:acceptance "Reproduce twelve reference comparisons, two rejection cases and three controls from a clean checkout with zero project-authored Rust added." ; p:status p:active .
 w:testingCoverageSurvey a p:Task ; rdfs:label "Measure declarative testing coverage" ;
     p:milestone w:applicationAssemblyMilestone ; p:source w:declarativeTestingPlan ;
     p:dependsOn w:testingMarmishMigration ;
@@ -4233,3 +4233,5 @@ w:standardTextQualification a p:Artifact ;
 
 w:testingModelChecks a p:Artifact ; rdfs:label "Role coverage, independent pins, matrix order and reference checks via the CLI" ; p:location <../../tests/testing_model.rs> .
 w:testingProcessChecks a p:Artifact ; rdfs:label "Raw process observations, capture limits, deadline and path confinement on macOS ARM64, plus the unrelated sensor suite" ; p:location <../../tests/testing_process.rs>, <../../examples/sensor/tests/suite.json> .
+
+w:testingProviderChecks a p:Artifact ; rdfs:label "Pinned Wasm observation conformance, tamper rejection, exact selector counts and offline generated sensor rebuild" ; p:location <../../tests/testing_providers.rs> .

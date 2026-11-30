@@ -245,7 +245,7 @@ fn identifier(s: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b".:/_-+".contains(&b))
 }
 fn selection(role: &str, capability: &str, version: &str) -> Result<()> {
-    if !matches!(role, "recover" | "generate") || !identifier(capability) || !identifier(version) {
+    if !matches!(role, "recover" | "generate" | "observe") || !identifier(capability) || !identifier(version) {
         return Err("invalid provider role, capability or version".into());
     }
     Ok(())

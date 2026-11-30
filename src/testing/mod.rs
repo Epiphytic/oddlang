@@ -15,3 +15,7 @@ pub use runner::run;
 pub fn run(_: &std::path::Path, _: &std::path::Path, _: &std::path::Path) -> Result<(), String> {
     Err("process runner requires Linux or macOS".into())
 }
+
+pub mod mutation;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub mod providers;

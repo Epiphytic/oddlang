@@ -71,8 +71,31 @@ fn local(root: &Path, name: &str) -> Result<PathBuf, String> {
 fn encoded(bytes: &[u8]) -> Value {
     json!({"bytes":bytes.len(),"sha256":digest(bytes),"base64":STANDARD.encode(bytes)})
 }
+fn record(
+    row: &mut Value,
+    o: Observation,
+    id: &str,
+    observations: &mut BTreeMap<String, Observation>,
+) -> Result<(), String> {
+    row["observation"] =
+        json!({"status":o.status,"stdout":encoded(&o.stdout),"stderr":encoded(&o.stderr)});
+    if matches!(o.status, Status::Timeout | Status::CaptureLimit) {
+        return Err(format!("incomplete process observation: {:?}", o.status));
+    }
+    observations.insert(id.to_owned(), o);
+    Ok(())
+}
+fn derived(path: &Path, data: &[u8]) -> Result<String, String> {
+    let mut file = tempfile::NamedTempFile::new_in(path.parent().ok_or("missing fixture parent")?)
+        .map_err(|e| e.to_string())?;
+    file.write_all(data).map_err(|e| e.to_string())?;
+    file.persist(path).map_err(|e| e.to_string())?;
+    Ok(digest(data))
+}
 fn scenario(s: &Checked, case: &Case) -> Result<Value, String> {
     let layout = tempfile::tempdir().map_err(|e| e.to_string())?;
+    let binaries = tempfile::tempdir().map_err(|e| e.to_string())?;
+    let mut built = BTreeMap::new();
     let mut observations = BTreeMap::<String, Observation>::new();
     let mut steps = Vec::new();
     let mut failed = false;
@@ -84,6 +107,81 @@ fn scenario(s: &Checked, case: &Case) -> Result<Value, String> {
         let mut row = json!({"id":step.id,"outcome":"passed"});
         let result = (|| -> Result<(), String> {
             match &step.action {
+                Action::ReplaceArgument {
+                    path,
+                    operation,
+                    index,
+                    value,
+                    matches,
+                } => {
+                    let p = local(layout.path(), path)?;
+                    let graph = crate::providers::document(&crate::providers::read_input(&p)?)?;
+                    let changed = super::mutation::replace_argument(
+                        &graph, operation, *index, value, *matches,
+                    )?;
+                    row["derivedSha256"] = json!(derived(
+                        &p,
+                        &serde_json::to_vec(&changed).map_err(|e| e.to_string())?
+                    )?);
+                }
+                Action::Append {
+                    path,
+                    bytes: payload,
+                } => {
+                    let p = local(layout.path(), path)?;
+                    let mut data = crate::providers::read_input(&p)?;
+                    data.extend(bytes(payload, s)?);
+                    row["derivedSha256"] = json!(derived(&p, &data)?);
+                }
+                Action::Build { provider, graph } => {
+                    let config = &s.bindings.builds[provider];
+                    let exe = binaries.path().join(format!("build-{}", built.len()));
+                    super::providers::cargo::build(
+                        config,
+                        &artifact(s, &config.manifest)?,
+                        &artifact(s, &config.lock)?,
+                        &local(layout.path(), graph)?,
+                        &artifact(s, &config.overlay)?,
+                        &exe,
+                        &artifact(s, &config.cargo)?,
+                    )?;
+                    row["binarySha256"] = json!(hash(&exe)?);
+                    built.insert(step.id.clone(), exe);
+                }
+                Action::InvokeBuilt { build, argv } => {
+                    let mut cmd = Command::new(&built[build]);
+                    cmd.env_clear().args(argv).current_dir(layout.path());
+                    let o =
+                        process::invoke(cmd, &[], s.bindings.timeout_ms, s.bindings.capture_limit)
+                            .map_err(|e| e.to_string())?;
+                    record(&mut row, o, &step.id, &mut observations)?;
+                }
+                Action::Observe {
+                    provider,
+                    input,
+                    expected,
+                } => {
+                    let o = &s.bindings.observers[provider];
+                    let registry = if let Some(pin) = &o.registry {
+                        crate::providers::Registry::load_pinned(
+                            &artifact(s, pin)?,
+                            &s.bindings.artifacts[pin].sha256,
+                        )?
+                    } else {
+                        Default::default()
+                    };
+                    let (result, receipt) = super::providers::observe(
+                        &registry,
+                        &o.capability,
+                        &o.version,
+                        &bytes(input, s)?,
+                    )?;
+                    row["provider"] = receipt;
+                    row["bytes"] = encoded(&result);
+                    if result != bytes(expected, s)? {
+                        return Err("provider observation mismatch".into());
+                    }
+                }
                 Action::Copy { artifact: name, to } => {
                     let src = artifact(s, name)?;
                     let dst = local(layout.path(), to)?;
@@ -138,11 +236,7 @@ fn scenario(s: &Checked, case: &Case) -> Result<Value, String> {
                         s.bindings.capture_limit,
                     )
                     .map_err(|e| e.to_string())?;
-                    row["observation"] = json!({"status":o.status,"stdout":encoded(&o.stdout),"stderr":encoded(&o.stderr)});
-                    if matches!(o.status, Status::Timeout | Status::CaptureLimit) {
-                        return Err(format!("incomplete process observation: {:?}", o.status));
-                    }
-                    observations.insert(step.id.clone(), o);
+                    record(&mut row, o, &step.id, &mut observations)?;
                 }
                 Action::Expect {
                     actual,
