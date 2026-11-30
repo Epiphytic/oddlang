@@ -4134,7 +4134,7 @@ w:applicationAssemblyPlan a p:Artifact ;
     p:location <../superpowers/plans/2026-11-29-application-assembly.md> .
 w:applicationAssemblyDecision a p:Decision ;
     rdfs:label "Model application control and inter-component data flow in Oddlang" ;
-    p:reason "Typed routes and lifecycle transitions make application decisions inspectable while libraries and platform adapters supply individual operations." ;
+    p:reason "The language-neutral graph owns dispatch, lifecycle, typed configuration and data routes. Target-specific bindings call upstream packages and Wasm components through public interfaces. Dependency implementations stay upstream. Marmish needs only the Rust backend with Cargo and Wasm bindings." ;
     p:source w:applicationAssemblyPlan .
 w:applicationAssemblyMilestone a p:Milestone ;
     rdfs:label "Generate the Marmish native application assembly from pinned contracts" ;
@@ -4149,10 +4149,10 @@ w:assemblyGraph a p:Task ; rdfs:label "Define the portable application graph" ;
     p:dependsOn w:assemblyInventory ;
     p:acceptance "Validate typed status flow, transition determinism and resource ownership." ; p:status p:planned .
 
-w:assemblyBindings a p:Task ; rdfs:label "Resolve native and Wasm operation bindings" ;
+w:assemblyBindings a p:Task ; rdfs:label "Resolve package and Wasm operation bindings" ;
     p:milestone w:applicationAssemblyMilestone ; p:source w:applicationAssemblyPlan ;
     p:dependsOn w:assemblyGraph ;
-    p:acceptance "Lock placement and reject an undeclared component import." ; p:status p:planned .
+    p:acceptance "Bind one portable operation and its configuration to an upstream Cargo package and a supplied Wasm component. Lock each selection and reject missing configuration mappings and undeclared component imports." ; p:status p:planned .
 
 w:assemblyLowering a p:Task ; rdfs:label "Lower the application graph to executable Rust" ;
     p:milestone w:applicationAssemblyMilestone ; p:source w:applicationAssemblyPlan ;
