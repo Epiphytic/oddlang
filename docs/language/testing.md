@@ -23,3 +23,16 @@ Run `oddlang test run SUITE BINDINGS --report FILE` on Linux or macOS. Each expa
 A `replace-argument` step takes a copied graph path, transform operation IRI, zero-based argument index, replacement value and positive exact match count. An `append` step takes a copied path and bytes. Each writes a derived file and records its digest. A `build` step binds a graph to a named build provider. The Rust binding names pinned manifest, lock, overlay and Cargo artifacts, binary target, generated source directory, optional target triple, environment and deadline. It regenerates a disposable sibling package, builds offline with the lock and obtains the executable from Cargo's JSON messages. `invoke-built` references the build step by ID.
 
 An `observe` step names a provider, input bytes and independently expected bytes. Version 1 of `urn:oddlang:test:decode-base64` decodes a base64 fixture. A deployment can select a registry by artifact pin. The import-free Wasm world receives an `oddlang-provider-input-v1` request with a base64 `input.bytes` field and returns a single `observation.bin` artifact or a provider diagnostic. Reports include the provider receipt.
+
+## Long-lived processes and streams
+
+Use `start` with a named executable artifact, `argv`, an optional explicit `env` and an optional case-relative `cwd`. The runner creates that directory if needed. Two processes can therefore have distinct working directories within one disposable case. The start step's ID refers to the running process.
+
+| Action | Fields and behavior |
+| --- | --- |
+| ready | Wait until the process identified by `process` has emitted a nonempty byte `prefix` on `channel` (`stdout` or `stderr`). Supply a positive `timeoutMs` within the binding deadline. Readiness preserves those bytes in the final observation. |
+| stream | Forward stdout of running process `from` to stdin of running process `to`. Close destination stdin on source EOF. The report records `bytesForwarded`. |
+| finish | Close the process's stdin, collect its remaining stdout and stderr, and wait for exit within the binding deadline. |
+| cancel | Kill the case-owned process group, collect its remaining output and reap its leader. |
+
+Every started process requires one terminal step. Pass the ID of `finish` or `cancel` to `expect` or `compare`. An integer status checks an exit code. A status such as `{"signal":9}` checks termination by a specific signal. Stream transfer drains both processes' channels while forwarding and enforces the deployment's per-channel capture limit. A failed step triggers cleanup of all remaining groups before the runner removes their case directory.

@@ -4221,11 +4221,11 @@ w:testingExtensions a p:Task ; rdfs:label "Replay mutations and bind test provid
 w:testingMarmishMigration a p:Task ; rdfs:label "Replace handwritten Rust in the Marmish assembly branch" ;
     p:milestone w:applicationAssemblyMilestone ; p:source w:declarativeTestingPlan ;
     p:dependsOn w:testingExtensions ;
-    p:acceptance "Reproduce twelve reference comparisons, two rejection cases and three controls from a clean checkout with zero project-authored Rust added." ; p:status p:active .
+    p:acceptance "Reproduce twelve reference comparisons, two rejection cases and three controls from a clean checkout with zero project-authored Rust added." ; p:evidence w:declarativeMarmishEvidence ; p:status p:done .
 w:testingCoverageSurvey a p:Task ; rdfs:label "Measure declarative testing coverage" ;
     p:milestone w:applicationAssemblyMilestone ; p:source w:declarativeTestingPlan ;
     p:dependsOn w:testingMarmishMigration ;
-    p:acceptance "Publish an obligation inventory and measured coverage, including lifecycle and binary streams." ; p:status p:planned .
+    p:acceptance "Publish an obligation inventory and measured coverage, including lifecycle and binary streams." ; p:evidence w:declarativeCoverageInventory, w:declarativeLifecycleChecks ; p:status p:done .
 
 w:standardTextQualification a p:Artifact ;
     rdfs:label "Sensor overlay substitutions and independent standard operation behavior tests" ;
@@ -4235,3 +4235,13 @@ w:testingModelChecks a p:Artifact ; rdfs:label "Role coverage, independent pins,
 w:testingProcessChecks a p:Artifact ; rdfs:label "Raw process observations, capture limits, deadline and path confinement on macOS ARM64, plus the unrelated sensor suite" ; p:location <../../tests/testing_process.rs>, <../../examples/sensor/tests/suite.json> .
 
 w:testingProviderChecks a p:Artifact ; rdfs:label "Pinned Wasm observation conformance, tamper rejection, exact selector counts and offline generated sensor rebuild" ; p:location <../../tests/testing_providers.rs> .
+
+w:declarativeMarmishEvidence a p:Artifact ; rdfs:label "17 expanded macOS ARM64 cases in exact and clean rebuild replays, with compiler provenance, and a deliberately failing byte control" ;
+    p:location <https://github.com/Epiphytic/marmish/blob/e7b3e448fdcf5cfa5baf6dbc40aaa866e3612e28/docs/validation/oddlang-metadata-build.json> .
+w:declarativeCoverageInventory a p:Artifact ; rdfs:label "13 of 71 distinct surveyed Marmish obligations passed declaratively on Apple Silicon; source tests and platform expansions counted separately" ;
+    p:location <https://github.com/Epiphytic/marmish/blob/e7b3e448fdcf5cfa5baf6dbc40aaa866e3612e28/oddlang/application/tests/coverage.md> .
+w:declarativeLifecycleChecks a p:Artifact ; rdfs:label "Native process-group readiness, separate directories, byte relay, cancellation and EOF exercised on macOS ARM64" ;
+    p:location <../../tests/testing_lifecycle.rs> .
+w:declarativeArtifactQualification a p:Task ; rdfs:label "Build iteration-numbered Marmish archives and qualify the distributed binaries across supported release targets" ;
+    p:milestone w:applicationAssemblyMilestone ; p:source w:declarativeTestingPlan ; p:dependsOn w:testingCoverageSurvey ;
+    p:acceptance "Manual CI builds for macOS ARM64 and Linux ARM64/x64, verifies exact downloads, and runs the comprehensive native and installed gates with evidence or concrete blockers." ; p:status p:active .

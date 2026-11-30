@@ -60,6 +60,32 @@ pub struct Step {
 #[derive(Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum Action {
+    Start {
+        artifact: String,
+        #[serde(default)]
+        argv: Vec<String>,
+        #[serde(default)]
+        env: Names<String>,
+        #[serde(default)]
+        cwd: Option<String>,
+    },
+    Ready {
+        process: String,
+        channel: Channel,
+        prefix: Bytes,
+        #[serde(rename = "timeoutMs")]
+        timeout_ms: u64,
+    },
+    Stream {
+        from: String,
+        to: String,
+    },
+    Finish {
+        process: String,
+    },
+    Cancel {
+        process: String,
+    },
     ReplaceArgument {
         path: String,
         operation: String,
@@ -106,7 +132,7 @@ pub enum Action {
     },
     Expect {
         actual: String,
-        status: i32,
+        status: ExpectedStatus,
         stdout: Bytes,
         stderr: Bytes,
     },
@@ -114,6 +140,19 @@ pub enum Action {
         actual: String,
         reference: String,
     },
+}
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Channel {
+    Stdout,
+    Stderr,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(untagged, deny_unknown_fields)]
+pub enum ExpectedStatus {
+    Exit(i32),
+    Signal { signal: i32 },
 }
 #[derive(Default, Deserialize, Serialize)]
 #[serde(untagged)]
@@ -280,12 +319,56 @@ fn validate_steps(steps: &[Step], b: &Bindings) -> Result<(), String> {
     let mut ids = BTreeSet::new();
     let mut outputs = Names::new();
     let mut assertions = 0;
+    let mut live = Names::new();
+    let mut piped = BTreeSet::new();
     let mut builds = BTreeSet::new();
     for step in steps {
         if step.id.is_empty() || !ids.insert(&step.id) {
             return Err(format!("duplicate or empty step {}", step.id));
         }
         match &step.action {
+            Action::Start { artifact, cwd, .. } => {
+                let a = b.artifact(artifact)?;
+                if a.role == Role::Fixture {
+                    return Err("cannot start a byte fixture".into());
+                }
+                if let Some(path) = cwd {
+                    safe(path)?;
+                }
+                live.insert(step.id.clone(), &a.role);
+            }
+            Action::Ready {
+                process,
+                prefix,
+                timeout_ms,
+                ..
+            } => {
+                if !live.contains_key(process) {
+                    return Err("readiness requires a running process".into());
+                }
+                if *timeout_ms == 0 || *timeout_ms > b.timeout_ms {
+                    return Err("readiness deadline outside binding limits".into());
+                }
+                b.bytes(prefix)?;
+                if matches!(prefix,Bytes::Text(t) if t.is_empty()||t.len()>b.capture_limit) {
+                    return Err("invalid readiness prefix length".into());
+                }
+            }
+            Action::Stream { from, to } => {
+                if from == to
+                    || !live.contains_key(from)
+                    || !live.contains_key(to)
+                    || !piped.insert(to)
+                {
+                    return Err("stream requires distinct running processes and open stdin".into());
+                }
+            }
+            Action::Finish { process } | Action::Cancel { process } => {
+                let role = live
+                    .remove(process)
+                    .ok_or("process already finished or unknown")?;
+                outputs.insert(step.id.clone(), role);
+            }
             Action::ReplaceArgument {
                 path,
                 operation,
@@ -390,6 +473,9 @@ fn validate_steps(steps: &[Step], b: &Bindings) -> Result<(), String> {
                 assertions += 1;
             }
         }
+    }
+    if !live.is_empty() {
+        return Err("case must finish or cancel every process".into());
     }
     if assertions == 0 {
         return Err("case lacks an assertion".into());

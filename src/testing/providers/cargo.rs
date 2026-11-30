@@ -41,7 +41,8 @@ pub fn build(
     if let Some(target) = &config.target {
         cmd.args(["--target", target]);
     }
-    // A shared dependency cache may be selected by the deployment. Copy the executable before releasing the build.
+    // Each concurrent mutation owns its final binaries, even if the caller sets CARGO_TARGET_DIR.
+    cmd.arg("--target-dir").arg(root.join("target"));
     let output = process::invoke(cmd, &[], config.timeout_ms, 16 * 1024 * 1024)
         .map_err(|e| e.to_string())?;
     if output.status != Status::Exit(0) {

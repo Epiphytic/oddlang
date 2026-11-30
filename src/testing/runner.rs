@@ -96,6 +96,8 @@ fn scenario(s: &Checked, case: &Case) -> Result<Value, String> {
     let layout = tempfile::tempdir().map_err(|e| e.to_string())?;
     let binaries = tempfile::tempdir().map_err(|e| e.to_string())?;
     let mut built = BTreeMap::new();
+    let mut jobs =
+        super::lifecycle::Processes::new(s.bindings.capture_limit, s.bindings.timeout_ms);
     let mut observations = BTreeMap::<String, Observation>::new();
     let mut steps = Vec::new();
     let mut failed = false;
@@ -107,6 +109,42 @@ fn scenario(s: &Checked, case: &Case) -> Result<Value, String> {
         let mut row = json!({"id":step.id,"outcome":"passed"});
         let result = (|| -> Result<(), String> {
             match &step.action {
+                Action::Start {
+                    artifact: name,
+                    cwd,
+                    env,
+                    argv,
+                } => {
+                    let working = if let Some(path) = cwd {
+                        let path = local(layout.path(), path)?;
+                        fs::create_dir_all(&path).map_err(|e| e.to_string())?;
+                        path
+                    } else {
+                        layout.path().to_owned()
+                    };
+                    let mut cmd = Command::new(artifact(s, name)?);
+                    cmd.env_clear().envs(env).args(argv).current_dir(working);
+                    jobs.start(&step.id, cmd).map_err(|e| e.to_string())?;
+                }
+                Action::Ready {
+                    process,
+                    channel,
+                    prefix,
+                    timeout_ms,
+                } => {
+                    jobs.ready(process, channel, &bytes(prefix, s)?, *timeout_ms)
+                        .map_err(|e| e.to_string())?;
+                }
+                Action::Stream { from, to } => {
+                    row["bytesForwarded"] =
+                        json!(jobs.stream(from, to).map_err(|e| e.to_string())?);
+                }
+                Action::Finish { process } | Action::Cancel { process } => {
+                    let obs = jobs
+                        .finish(process, matches!(step.action, Action::Cancel { .. }))
+                        .map_err(|e| e.to_string())?;
+                    record(&mut row, obs, &step.id, &mut observations)?;
+                }
                 Action::ReplaceArgument {
                     path,
                     operation,
@@ -245,8 +283,12 @@ fn scenario(s: &Checked, case: &Case) -> Result<Value, String> {
                     stderr,
                 } => {
                     let obs = &observations[actual];
-                    if obs.status != Status::Exit(*status) {
-                        return Err(format!("exit status mismatch: expected {status}"));
+                    let expected = match status {
+                        model::ExpectedStatus::Exit(n) => Status::Exit(*n),
+                        model::ExpectedStatus::Signal { signal } => Status::Signal(*signal),
+                    };
+                    if obs.status != expected {
+                        return Err(format!("exit status mismatch: expected {expected:?}"));
                     }
                     for (name, observed, expected) in [
                         ("stdout", &obs.stdout, stdout),
@@ -274,6 +316,7 @@ fn scenario(s: &Checked, case: &Case) -> Result<Value, String> {
         }
         steps.push(row);
     }
+    drop(jobs);
     layout
         .close()
         .map_err(|e| format!("case cleanup failed: {e}"))?;

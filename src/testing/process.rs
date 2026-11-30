@@ -2,13 +2,13 @@
 use rustix::{
     fd::AsFd,
     fs::{OFlags, fcntl_getfl, fcntl_setfl},
-    process::{Pid, Signal, kill_process_group},
+    process::{Pid, Signal, WaitId, WaitIdOptions, kill_process_group, waitid},
 };
 use serde::{Deserialize, Serialize};
 use std::{
     io::{self, Read, Seek, Write},
-    os::unix::process::{CommandExt, ExitStatusExt},
-    process::{Command, Stdio},
+    os::unix::process::CommandExt,
+    process::{Child, Command, Stdio},
     time::{Duration, Instant},
 };
 
@@ -25,17 +25,34 @@ pub struct Observation {
     pub stdout: Vec<u8>,
     pub stderr: Vec<u8>,
 }
-struct Child(std::process::Child);
-impl Drop for Child {
-    fn drop(&mut self) {
-        if let Some(pid) = Pid::from_raw(self.0.id() as i32) {
-            let _ = kill_process_group(pid, Signal::KILL);
+pub(super) struct Group {
+    pub child: Child,
+    pub pid: Pid,
+}
+impl Group {
+    pub fn kill(&self) -> io::Result<()> {
+        match kill_process_group(self.pid, Signal::KILL) {
+            Err(rustix::io::Errno::SRCH) | Ok(()) => Ok(()),
+            Err(e) => Err(e.into()),
         }
-        let _ = self.0.wait();
+    }
+    pub fn exited(&self) -> io::Result<bool> {
+        Ok(waitid(
+            WaitId::Pid(self.pid),
+            WaitIdOptions::EXITED | WaitIdOptions::NOHANG | WaitIdOptions::NOWAIT,
+        )?
+        .is_some())
     }
 }
-fn nonblock(pipe: &impl AsFd) -> io::Result<()> {
-    Ok(fcntl_setfl(pipe, fcntl_getfl(pipe)? | OFlags::NONBLOCK)?)
+impl Drop for Group {
+    fn drop(&mut self) {
+        // Keep the leader unreaped until its group has been signalled, preventing PID reuse.
+        let _ = self.kill();
+        let _ = self.child.wait();
+    }
+}
+pub(super) fn nonblocking(fd: &impl AsFd) -> io::Result<()> {
+    Ok(fcntl_setfl(fd, fcntl_getfl(fd)? | OFlags::NONBLOCK)?)
 }
 fn capture(pipe: &mut impl Read, bytes: &mut Vec<u8>, limit: usize) -> io::Result<bool> {
     let mut buf = [0; 16384];
@@ -65,17 +82,20 @@ pub fn invoke(
     let mut stdin = tempfile::tempfile()?;
     stdin.write_all(input)?;
     stdin.rewind()?;
-    let mut child = Child(
-        cmd.stdin(stdin)
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .process_group(0)
-            .spawn()?,
-    );
-    let mut out = child.0.stdout.take().unwrap();
-    let mut err = child.0.stderr.take().unwrap();
-    nonblock(&out)?;
-    nonblock(&err)?;
+    let child = cmd
+        .stdin(stdin)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .process_group(0)
+        .spawn()?;
+    let mut group = Group {
+        pid: Pid::from_child(&child),
+        child,
+    };
+    let mut out = group.child.stdout.take().unwrap();
+    let mut err = group.child.stderr.take().unwrap();
+    nonblocking(&out)?;
+    nonblocking(&err)?;
     let start = Instant::now();
     let mut stdout = Vec::new();
     let mut stderr = Vec::new();
@@ -90,11 +110,18 @@ pub fn invoke(
         }
         if eof_out
             && eof_err
-            && let Some(status) = child.0.try_wait()?
+            && let Some(status) = waitid(
+                WaitId::Pid(group.pid),
+                WaitIdOptions::EXITED | WaitIdOptions::NOWAIT | WaitIdOptions::NOHANG,
+            )?
         {
-            break match status.code() {
+            break match status.exit_status() {
                 Some(n) => Status::Exit(n),
-                None => Status::Signal(status.signal().unwrap_or_default()),
+                None => Status::Signal(
+                    status
+                        .terminating_signal()
+                        .ok_or_else(|| io::Error::other("unknown process status"))?,
+                ),
             };
         }
         if start.elapsed() >= Duration::from_millis(timeout) {

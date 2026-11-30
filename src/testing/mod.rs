@@ -19,3 +19,6 @@ pub fn run(_: &std::path::Path, _: &std::path::Path, _: &std::path::Path) -> Res
 pub mod mutation;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 pub mod providers;
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+mod lifecycle;
