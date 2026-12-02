@@ -51,3 +51,5 @@ oddlang application build rust graph.json rust.json generated
 ```
 
 Inspection returns a portable `oddlang-control-report-v1` with entries, nodes, edge targets, data IRIs and per-entry reachability. Building creates a fresh directory containing `bin/<binary>.rs` per entry. A Cargo manifest can point each `[[bin]]` at its generated file.
+
+For library requirements, Wasm placement and deterministic build inputs, see the [Rust assembly contract](rust-assembly-contract.md).
