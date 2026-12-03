@@ -4264,3 +4264,8 @@ w:marmishThreeRoleMacReceipt a p:Artifact ;
     rdfs:label "341 local CLI and worker comparisons of the extracted macOS ARM64 archive 0.3.1-odd.3 against original Marmish" ;
     p:location <https://github.com/Epiphytic/marmish/blob/509c25fb441d719af28cb8b7c960994baa48da0d/docs/validation/oddlang-full-macos.json> .
 w:declarativeArtifactQualification p:evidence w:marmishThreeRoleMacReceipt .
+
+w:rustApplicationCompatibilityGuide a p:Artifact ;
+    rdfs:label "Minimum Rust application interface, Wasm placement and deterministic build inputs" ;
+    p:location <../language/rust-assembly-contract.md> .
+w:assemblyLowering p:evidence w:rustApplicationCompatibilityGuide .
