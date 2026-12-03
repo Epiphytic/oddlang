@@ -12,7 +12,7 @@ const FUEL: u64 = 50_000_000;
 /// Invoke one provider in a fresh store. The caller validates document schemas
 /// and any proposed effects before making them visible.
 pub fn invoke(role: &str, component: &[u8], request: &[u8]) -> Result<Vec<u8>, String> {
-    if !matches!(role, "generate" | "recover") {
+    if !matches!(role, "generate" | "recover" | "observe") {
         return Err(format!("unsupported provider role {role}"));
     }
     if component.len() > MAX_COMPONENT_BYTES {
