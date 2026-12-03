@@ -111,11 +111,7 @@ pub fn build(graph: &Path, output: &Path) -> Result<()> {
         "sourceSha256": digest(source.as_bytes()),
         "obligationsSha256": digest(&obligations),
     }))?;
-    let parent = output
-        .parent()
-        .filter(|path| !path.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
-    let stage = tempfile::tempdir_in(parent).map_err(|err| err.to_string())?;
+    let stage = crate::artifact::stage_for(output)?;
     for (name, bytes) in [
         ("values.mts", source.as_bytes()),
         ("obligations.json", &obligations),

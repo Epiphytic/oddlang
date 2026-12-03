@@ -89,15 +89,17 @@ pub(crate) fn error_paths(graph: &[u8], overlay: &[u8]) -> Result<Vec<(String, S
 
 pub(crate) fn build_bytes(graph: &[u8], overlay: &[u8], out: &Path) -> Result<()> {
     let (contract, binding) = parse(graph, overlay)?;
-    let code = include_str!("rust.rs.txt")
-        .replace("@SINGLE@", &binding.single)
-        .replace("@SEQUENCE@", &binding.sequence)
-        .replace("@LIMIT@", &binding.limit)
-        .replace("@ERROR@", &binding.error_type)
-        .replace("@CAPACITY@", &binding.variants[&contract.capacity_error])
-        .replace("@INVALID@", &binding.variants[&contract.invalid_error])
-        .replace("@BYTES@", &contract.maximum_value_bytes.to_string())
-        .replace("@RECORDS@", &contract.maximum_records.to_string());
+    let code = format!(
+        include_str!("rust.rs.txt"),
+        single = binding.single,
+        sequence = binding.sequence,
+        limit = binding.limit,
+        error = binding.error_type,
+        capacity = binding.variants[&contract.capacity_error],
+        invalid = binding.variants[&contract.invalid_error],
+        bytes = contract.maximum_value_bytes,
+        records = contract.maximum_records,
+    );
     fs::create_dir(out).map_err(|e| e.to_string())?;
     let lock = encode(&serde_json::json!({
         "format": "oddlang-bounded-json-input-lock-v1",
@@ -181,12 +183,7 @@ pub fn recover(observation: &Path, selection: &Path, out: &Path) -> Result<()> {
     })?;
     let binding = encode(&selection.binding)?;
     parse(&graph, &binding)?;
-    let stage = tempfile::tempdir_in(
-        out.parent()
-            .filter(|p| !p.as_os_str().is_empty())
-            .unwrap_or(Path::new(".")),
-    )
-    .map_err(|e| e.to_string())?;
+    let stage = crate::artifact::stage_for(out)?;
     let receipt = encode(&serde_json::json!({
         "format": "oddlang-bounded-json-recovery-lock-v1",
         "observationSha256": selection.observation_sha256,

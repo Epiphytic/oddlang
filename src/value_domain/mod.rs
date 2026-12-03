@@ -253,11 +253,7 @@ fn publish(
         "artifact": file, "artifactSha256": digest(source.as_bytes())
     }))
     .map_err(|e| e.to_string())?;
-    let parent = output
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
-    let tmp = tempfile::tempdir_in(parent).map_err(|e| e.to_string())?;
+    let tmp = crate::artifact::stage_for(output)?;
     for (name, data) in [
         (file, source.as_bytes()),
         ("obligations.json", &cases),

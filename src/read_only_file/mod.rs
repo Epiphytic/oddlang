@@ -192,14 +192,6 @@ pub(crate) fn native_links(graph: &[u8], binding: &[u8]) -> Result<([String; 3],
     ))
 }
 
-fn stage(path: &Path) -> Result<tempfile::TempDir> {
-    let parent = path
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
-    tempfile::tempdir_in(parent).map_err(|error| error.to_string())
-}
-
 pub fn build(graph: &Path, overlay: &Path, output: &Path) -> Result<()> {
     let raw = fs::read(graph).map_err(|error| error.to_string())?;
     let native = fs::read(overlay).map_err(|error| error.to_string())?;
@@ -209,25 +201,27 @@ pub fn build(graph: &Path, overlay: &Path, output: &Path) -> Result<()> {
     binding.validate()?;
     let errors = &graph.profile.errors;
     let error_type = binding.error.join("::");
-    let rust = include_str!("file.rs.txt")
-        .replace("@OPEN@", &binding.open)
-        .replace("@READ@", &binding.read)
-        .replace("@VERIFY@", &binding.verify)
-        .replace("@ERROR@", &error_type)
-        .replace("@INVALID@", &binding.invalid_variant)
-        .replace("@IO@", &binding.io_variant)
-        .replace("@MAX_LINKS@", &graph.maximum_links.to_string())
-        .replace("@MODE_MASK@", &graph.profile.mode_mask.to_string())
-        .replace("@CHUNK@", &graph.profile.digest.chunk_bytes.to_string())
-        .replace("@UNSAFE@", &errors.descriptor.code)
-        .replace("@BOUNDED@", &errors.bounded_read.code)
-        .replace("@METADATA@", &errors.metadata.code)
-        .replace("@DIGEST@", &errors.digest.code);
+    let rust = format!(
+        include_str!("file.rs.txt"),
+        open = binding.open,
+        read = binding.read,
+        verify = binding.verify,
+        error = error_type,
+        invalid = binding.invalid_variant,
+        io = binding.io_variant,
+        max_links = graph.maximum_links,
+        mode_mask = graph.profile.mode_mask,
+        chunk = graph.profile.digest.chunk_bytes,
+        unsafe = errors.descriptor.code,
+        bounded = errors.bounded_read.code,
+        metadata = errors.metadata.code,
+        digest = errors.digest.code,
+    );
     let seal = encode(&serde_json::json!({
         "format": "oddlang-read-only-file-rust-lock-v1",
         "graphSha256": digest(&raw), "overlaySha256": digest(&native), "sourceSha256": digest(rust.as_bytes()),
     }))?;
-    let stage = stage(output)?;
+    let stage = crate::artifact::stage_for(output)?;
     fs::write(stage.path().join("file.rs"), rust).map_err(|error| error.to_string())?;
     fs::write(stage.path().join("projection.lock"), seal).map_err(|error| error.to_string())?;
     publish(stage.path(), output)
@@ -286,7 +280,7 @@ pub fn recover(observation: &Path, selection: &Path, output: &Path) -> Result<()
         "selectionSha256": digest(&selection_raw), "observationSha256": selection.observation_sha256,
         "graphSha256": digest(&bytes), "recovered": ["maximumLinks"]
     }))?;
-    let stage = stage(output)?;
+    let stage = crate::artifact::stage_for(output)?;
     fs::write(stage.path().join("graph.json"), bytes).map_err(|error| error.to_string())?;
     fs::write(stage.path().join("recovery.lock"), seal).map_err(|error| error.to_string())?;
     publish(stage.path(), output)

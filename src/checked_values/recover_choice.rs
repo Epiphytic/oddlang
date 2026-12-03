@@ -327,11 +327,7 @@ pub fn recover(source: &Path, selection: &Path, output: &Path) -> Result<()> {
         "graphSha256":digest(&graph),"overlaySha256":digest(&binding),
         "gap":"native name resolution, trait capabilities and public module paths require downstream compilation"
     }))?;
-    let parent = output
-        .parent()
-        .filter(|path| !path.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
-    let stage = tempfile::tempdir_in(parent).map_err(|e| e.to_string())?;
+    let stage = crate::artifact::stage_for(output)?;
     for (name, content) in [
         ("graph.json", graph),
         ("rust.json", binding),

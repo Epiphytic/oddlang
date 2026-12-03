@@ -512,11 +512,7 @@ pub(crate) fn build_bytes(graph: &[u8], binding: &[u8], output: &Path) -> Result
     if output.symlink_metadata().is_ok() {
         return Err(format!("output already exists: {}", output.display()));
     }
-    let parent = output
-        .parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
-    let stage = tempfile::tempdir_in(parent).map_err(|error| error.to_string())?;
+    let stage = crate::artifact::stage_for(output)?;
     fs::write(stage.path().join("client.rs"), source).map_err(|error| error.to_string())?;
     if let Some(catalog) = endpoint_obligations {
         fs::write(stage.path().join("endpoint-obligations.json"), catalog)

@@ -4128,3 +4128,13 @@ w:portHistoricTooling p:evidence w:nativeStatusObserver .
 w:nativeStatusObserver a p:Artifact ;
     p:location <../../verification/provider-tooling/native-status-observer.json> ;
     rdfs:label "The Rust status observer reproduced the original Darwin receipt and the previous mixed observer output byte for byte. Fresh plain and typed clients matched archived activation, frame controls and shutdown. The typed client matched all 49 extended and nested replies." .
+
+w:compilerTemplateReuse a p:Task ;
+    rdfs:label "Reduce repeated work in source generation and artifact staging" ;
+    p:milestone w:rustImportMilestone ; p:source w:rust ;
+    p:acceptance "Share identical destination staging, compile named template fields, compare emitted bytes with the parent compiler and run the existing root test suite." ;
+    p:status p:done ; p:evidence w:compilerTemplateReplay .
+
+w:compilerTemplateReplay a p:Artifact ;
+    p:location <../../verification/provider-tooling/compiler-template-reuse.json> ;
+    rdfs:label "All 211 existing tests passed on Darwin ARM64, including the ignored round-trip gate. Four compiler comparisons reproduced all 116 generated files." .

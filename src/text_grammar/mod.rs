@@ -173,11 +173,7 @@ pub fn build(path: &Path, output: &Path) -> Result<()> {
 }
 
 fn write(output: &Path, files: &[(&str, &[u8])]) -> Result<()> {
-    let parent = output
-        .parent()
-        .filter(|path| !path.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
-    let stage = tempfile::tempdir_in(parent).map_err(|err| err.to_string())?;
+    let stage = crate::artifact::stage_for(output)?;
     for (name, bytes) in files {
         fs::write(stage.path().join(name), bytes).map_err(|err| err.to_string())?;
     }

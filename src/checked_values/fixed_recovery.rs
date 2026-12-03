@@ -99,11 +99,7 @@ pub fn recover_fixed_bytes(observation: &Path, selection: &Path, output: &Path) 
         id: selection.domain,
         types: BTreeMap::from([(selection.value, definition)]),
     };
-    let parent = output
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
-    let stage = tempfile::tempdir_in(parent).map_err(|e| e.to_string())?;
+    let stage = crate::artifact::stage_for(output)?;
     let graph_bytes = encode(&graph)?;
     let receipt = json!({
         "format":"oddlang-fixed-bytes-recovery-v1",

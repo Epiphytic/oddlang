@@ -434,11 +434,7 @@ impl ProviderOutput {
 
 pub fn publish(dest: &Path, output: &ProviderOutput, receipt: &Value) -> Result<()> {
     output.validate_paths()?;
-    let parent = dest
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
-    let staging = tempfile::tempdir_in(parent).map_err(|e| e.to_string())?;
+    let staging = crate::artifact::stage_for(dest)?;
     for (name, bytes) in &output.artifacts {
         let path = staging.path().join(name);
         fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
