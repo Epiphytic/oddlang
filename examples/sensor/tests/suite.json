@@ -1,0 +1,40 @@
+{
+  "format": "oddlang-test-v1",
+  "id": "urn:sensor:display-tests",
+  "contract": {
+    "path": "contract.json",
+    "sha256": "6829b85bbe01efa09bdcf57f3cc9b0a82f9dd1e3603c1d83382ca9c769ed3b51"
+  },
+  "roles": [
+    "urn:sensor:display"
+  ],
+  "complete": true,
+  "cases": [
+    {
+      "id": "urn:sensor:temperature-case",
+      "role": "urn:sensor:display",
+      "covers": [
+        "urn:sensor:temperature-label"
+      ],
+      "steps": [
+        {
+          "id": "reading",
+          "kind": "invoke",
+          "artifact": "sensor",
+          "argv": [
+            "describe",
+            "temperature"
+          ]
+        },
+        {
+          "id": "label",
+          "kind": "expect",
+          "actual": "reading",
+          "status": 3,
+          "stdout": "温度 21°C\n",
+          "stderr": ""
+        }
+      ]
+    }
+  ]
+}

@@ -94,8 +94,9 @@ pub(super) struct Graph {
 }
 
 impl Graph {
-    pub fn load(path: &Path) -> Result<Self, String> {
-        let mut doc: Document = super::read(path)?;
+    pub(super) fn decode(path: &Path, bytes: &[u8]) -> Result<Self, String> {
+        let mut doc: Document =
+            serde_json::from_slice(bytes).map_err(|e| format!("{}: {e}", path.display()))?;
         if doc.format != "oddlang-application-v1" || doc.routes.is_empty() {
             return Err("expected oddlang-application-v1 with at least one route".into());
         }
@@ -110,8 +111,11 @@ impl Graph {
             .map(|op| op.id.clone())
             .collect::<BTreeSet<_>>();
         let mut operations = BTreeMap::new();
-        for op in doc.operations.into_iter().chain(imported) {
+        for op in doc.operations.into_iter().chain(imported.operations) {
             iri(&op.id)?;
+            if imported.transforms.contains_key(&op.id) {
+                return Err(format!("conflicting result types for {}", op.id));
+            }
             op.on_error.validate()?;
             if let Some(previous) = operations.insert(op.id.clone(), op) {
                 return Err(format!("duplicate application operation {}", previous.id));
@@ -146,13 +150,27 @@ impl Graph {
         };
         let mut signatures = BTreeMap::new();
         for guard in graph.guards() {
+            if imported.transforms.contains_key(&guard.operation) {
+                return Err(format!("transform used as guard {}", guard.operation));
+            }
             if !guard.arguments.is_empty() {
                 return Err(format!("unexpected arguments on guard {}", guard.operation));
             }
             signatures.insert(&guard.operation, None);
         }
         for transform in graph.transforms() {
-            let signature = Some(transform.arguments.len());
+            let arity = transform.arguments.len();
+            if imported
+                .transforms
+                .get(&transform.operation)
+                .is_some_and(|expected| *expected != arity)
+            {
+                return Err(format!(
+                    "incorrect argument count for {}",
+                    transform.operation
+                ));
+            }
+            let signature = Some(arity);
             if signatures
                 .insert(&transform.operation, signature)
                 .is_some_and(|prior| prior != signature)
