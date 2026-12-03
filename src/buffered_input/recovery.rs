@@ -272,11 +272,7 @@ fn recover_selected(
         receipt["traceSha256"] = json!(trace_sha);
     }
     let receipt = encode(&receipt)?;
-    let parent = output
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
-    let stage = tempfile::tempdir_in(parent).map_err(|e| e.to_string())?;
+    let stage = crate::artifact::stage_for(output)?;
     for (file, data) in [
         ("graph.json", bytes),
         ("rust.json", binding),

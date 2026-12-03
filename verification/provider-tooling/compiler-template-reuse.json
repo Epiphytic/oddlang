@@ -1,0 +1,29 @@
+{
+  "host": "aarch64-apple-darwin",
+  "baselineCompilerRevision": "103db253ce963f283eac0bb125d7d1b9646546a2",
+  "companionRevision": "85dbf3f9f8e833464de080193163c1b1df7d6b64",
+  "upstreamRevision": "af54339d250290490d62d4475a77539b7e739071",
+  "comparisons": [
+    {
+      "companionInput": "local-file-integrity-v1/graph.json",
+      "byteIdenticalFiles": 2
+    },
+    {
+      "companionInput": "mdk-json-input-package.json",
+      "byteIdenticalFiles": 10
+    },
+    {
+      "companionInput": "core-config-v1/selection.json",
+      "byteIdenticalFiles": 2
+    },
+    {
+      "companionInput": "workspace-v7-local-file-integrity.json",
+      "byteIdenticalFiles": 102
+    }
+  ],
+  "testCommand": "cargo +1.96.1 test --locked --offline --no-fail-fast -- --include-ignored",
+  "passed": 211,
+  "failed": 0,
+  "ignored": 0,
+  "database": "PostgreSQL 16.6"
+}

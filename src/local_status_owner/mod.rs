@@ -275,11 +275,7 @@ pub(crate) fn build_bytes(graph: &[u8], binding: &[u8], output: &Path) -> Result
         "bindingSha256": hash(binding),
         "sourceSha256": hash(source.as_bytes()),
     });
-    let parent = output
-        .parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
-    let stage = tempfile::tempdir_in(parent).map_err(|error| error.to_string())?;
+    let stage = crate::artifact::stage_for(output)?;
     fs::write(stage.path().join("owner.rs"), source).map_err(|error| error.to_string())?;
     fs::write(stage.path().join("projection.lock"), format!("{lock:#}\n"))
         .map_err(|error| error.to_string())?;

@@ -4269,3 +4269,12 @@ w:rustApplicationCompatibilityGuide a p:Artifact ;
     rdfs:label "Minimum Rust application interface, Wasm placement and deterministic build inputs" ;
     p:location <../language/rust-assembly-contract.md> .
 w:assemblyLowering p:evidence w:rustApplicationCompatibilityGuide .
+w:compilerTemplateReuse a p:Task ;
+    rdfs:label "Reduce repeated work in source generation and artifact staging" ;
+    p:milestone w:rustImportMilestone ; p:source w:rust ;
+    p:acceptance "Share identical destination staging, compile named template fields, compare emitted bytes with the parent compiler and run the existing root test suite." ;
+    p:status p:done ; p:evidence w:compilerTemplateReplay .
+
+w:compilerTemplateReplay a p:Artifact ;
+    p:location <../../verification/provider-tooling/compiler-template-reuse.json> ;
+    rdfs:label "All 211 existing tests passed on Darwin ARM64, including the ignored round-trip gate. Four compiler comparisons reproduced all 116 generated files." .

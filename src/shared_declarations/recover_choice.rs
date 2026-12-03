@@ -253,11 +253,7 @@ fn recover_bytes(source: &[u8], selection: &[u8]) -> Result<[Vec<u8>; 3]> {
 pub fn recover(source: &Path, selection: &Path, output: &Path) -> Result<()> {
     let read = |path: &Path| fs::read(path).map_err(|e| format!("{}: {e}", path.display()));
     let artifacts = recover_bytes(&read(source)?, &read(selection)?)?;
-    let parent = output
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
-    let stage = tempfile::tempdir_in(parent).map_err(|e| e.to_string())?;
+    let stage = crate::artifact::stage_for(output)?;
     for (name, data) in ["graph.json", "rust.json", "recovery.lock"]
         .into_iter()
         .zip(artifacts)

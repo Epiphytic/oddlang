@@ -22,11 +22,7 @@ pub fn build(graph: &Path, binding: &Path, output: &Path) -> Result<()> {
         "overlaySha256": digest(&encode(&binding)?),
         "sourceSha256": digest(source.as_bytes()),
     }))?;
-    let parent = output
-        .parent()
-        .filter(|path| !path.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
-    let stage = tempfile::tempdir_in(parent).map_err(|e| e.to_string())?;
+    let stage = crate::artifact::stage_for(output)?;
     fs::write(stage.path().join("lines.rs"), source).map_err(|e| e.to_string())?;
     fs::write(stage.path().join("projection.lock"), lock).map_err(|e| e.to_string())?;
     publish(stage.path(), output)

@@ -1,4 +1,5 @@
 pub mod application;
+mod artifact;
 pub mod assemble;
 pub mod binary_frame;
 pub mod binary_record;
