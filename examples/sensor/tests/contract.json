@@ -1,0 +1,4 @@
+{
+  "format": "oddlang-test-contract-v1",
+  "roles": {"urn:sensor:display": ["urn:sensor:temperature-label"]}
+}

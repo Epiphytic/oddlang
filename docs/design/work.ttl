@@ -4129,6 +4129,146 @@ w:nativeStatusObserver a p:Artifact ;
     p:location <../../verification/provider-tooling/native-status-observer.json> ;
     rdfs:label "The Rust status observer reproduced the original Darwin receipt and the previous mixed observer output byte for byte. Fresh plain and typed clients matched archived activation, frame controls and shutdown. The typed client matched all 49 extended and nested replies." .
 
+w:applicationAssemblyPlan a p:Artifact ;
+    rdfs:label "Oddlang application assembly for Marmish" ;
+    p:location <../superpowers/plans/2026-11-29-application-assembly.md> .
+w:applicationAssemblyDecision a p:Decision ;
+    rdfs:label "Model application control and inter-component data flow in Oddlang" ;
+    p:reason "The language-neutral graph owns dispatch, lifecycle, typed configuration and data routes. Target-specific bindings call upstream packages and Wasm components through public interfaces. Dependency implementations stay upstream. Marmish needs only the Rust backend with Cargo and Wasm bindings." ;
+    p:source w:applicationAssemblyPlan .
+w:applicationAssemblyMilestone a p:Milestone ;
+    rdfs:label "Generate the Marmish native application assembly from pinned contracts" ;
+    p:advances w:vision .
+
+w:assemblyInventory a p:Task ; rdfs:label "Inventory the pinned application boundary" ;
+    p:milestone w:applicationAssemblyMilestone ; p:source w:applicationAssemblyPlan ;
+    p:acceptance "Assign sources, roles and dispositions to the dispatch, lifecycle, effect and data routes of the native trio." ; p:status p:active .
+
+w:assemblyGraph a p:Task ; rdfs:label "Define the portable application graph" ;
+    p:milestone w:applicationAssemblyMilestone ; p:source w:applicationAssemblyPlan ;
+    p:dependsOn w:assemblyInventory ;
+    p:acceptance "Validate typed status flow, transition determinism and resource ownership." ; p:status p:active .
+
+w:assemblyBindings a p:Task ; rdfs:label "Resolve package and Wasm operation bindings" ;
+    p:milestone w:applicationAssemblyMilestone ; p:source w:applicationAssemblyPlan ;
+    p:dependsOn w:assemblyGraph ;
+    p:acceptance "Bind one portable operation and its configuration to an upstream Cargo package and a supplied Wasm component. Lock each selection and reject missing configuration mappings and undeclared component imports." ; p:status p:active .
+
+w:assemblyLowering a p:Task ; rdfs:label "Lower the application graph to executable Rust" ;
+    p:milestone w:applicationAssemblyMilestone ; p:source w:applicationAssemblyPlan ;
+    p:dependsOn w:assemblyBindings ;
+    p:acceptance "Generate and link the local status flow with explicit outcomes and resource cleanup." ; p:status p:active .
+
+w:assemblyReporting a p:Task ; rdfs:label "Publish application flow and obligation views" ;
+    p:milestone w:applicationAssemblyMilestone ; p:source w:applicationAssemblyPlan ;
+    p:dependsOn w:assemblyGraph ;
+    p:acceptance "Expose data and failure edges and their independent evidence by stable ID." ; p:status p:active .
+
+w:assemblyMarmishFlows a p:Task ; rdfs:label "Migrate application flows and assemble three installed roles" ;
+    p:milestone w:applicationAssemblyMilestone ; p:source w:applicationAssemblyPlan ;
+    p:dependsOn w:assemblyLowering, w:assemblyReporting ;
+    p:acceptance "Emit the client, daemon and worker with all inventoried routes bound or recorded as gaps." ; p:status p:active .
+
+w:assemblyQualification a p:Task ; rdfs:label "Qualify the generated application assembly" ;
+    p:milestone w:applicationAssemblyMilestone ; p:source w:applicationAssemblyPlan ;
+    p:dependsOn w:assemblyMarmishFlows ;
+    p:acceptance "Require complete modeled, bound and evidenced coverage for each claimed role and platform." ; p:status p:active .
+
+w:assemblyLibraryAuthoring a p:Decision ;
+    rdfs:label "Author cohesive application libraries with explicit portable interfaces" ;
+    p:reason "Named module imports and explicit data and error routes keep application behavior visible across package and target boundaries." ;
+    p:source w:guide, w:applicationAssemblyPlan .
+w:assemblyFirstProjection a p:Artifact ;
+    rdfs:label "Exact argument routing, pinned reusable operation libraries, ordered guards and configured cross-package text transforms" ;
+    p:location <../language/application-assembly.md> .
+w:assemblyUnrelatedCaller a p:Artifact ;
+    rdfs:label "A sensor application compiled with two local Cargo dependencies exercises portable dataflow independently of Marmish" ;
+    p:location <../../tests/application.rs> .
+w:assemblyFlowView a p:Artifact ;
+    rdfs:label "The application report derives ordered argument, outcome and data edges from the checked graph" ;
+    p:location <../../tests/application_report.rs> .
+w:assemblyGraph p:evidence w:assemblyFirstProjection .
+w:assemblyLowering p:evidence w:assemblyUnrelatedCaller .
+w:assemblyReporting p:evidence w:assemblyFlowView .
+
+w:assemblyNativeInventory a p:Artifact ;
+    rdfs:label "Three upstream Marmish roles, 31 explicit command variants and additional lifecycle modes" ;
+    p:location <https://github.com/Epiphytic/marmish/blob/1e8b30928b7faa389b2c9063ae49b4b6748f2c4e/oddlang/application/inventory.json> .
+w:assemblyNativeMetadataReceipt a p:Artifact ;
+    rdfs:label "Twelve Apple Silicon macOS byte and exit-status comparisons on the generated release-info and version routes for both frontend names and two executable layouts" ;
+    p:location <https://github.com/Epiphytic/marmish/blob/1e8b30928b7faa389b2c9063ae49b4b6748f2c4e/docs/validation/oddlang-release-info.json> .
+w:assemblyInventory p:evidence w:assemblyNativeInventory .
+w:assemblyMarmishFlows p:evidence w:assemblyNativeMetadataReceipt .
+w:assemblyQualification p:evidence w:assemblyNativeMetadataReceipt .
+
+w:declarativeTestingPlan a p:Artifact ;
+    rdfs:label "Standard operations and declarative application testing plan" ;
+    p:location <../superpowers/plans/2026-11-30-declarative-testing.md> .
+w:standardTextOperations a p:Task ; rdfs:label "Publish portable JSON selection and text prefix operations" ;
+    p:milestone w:applicationAssemblyMilestone ; p:source w:declarativeTestingPlan ;
+    p:acceptance "Verify both operations and replacement bindings on an unrelated sensor application." ; p:evidence w:standardTextQualification ; p:status p:done .
+w:testingSuiteModel a p:Task ; rdfs:label "Validate portable testing suites" ;
+    p:milestone w:applicationAssemblyMilestone ; p:source w:declarativeTestingPlan ;
+    p:acceptance "Validate deterministic cases, independent oracles and role-specific coverage." ; p:evidence w:testingModelChecks ; p:status p:done .
+w:testingProcessRunner a p:Task ; rdfs:label "Execute isolated byte-exact scenarios" ;
+    p:milestone w:applicationAssemblyMilestone ; p:source w:declarativeTestingPlan ;
+    p:dependsOn w:testingSuiteModel, w:standardTextOperations ;
+    p:acceptance "Produce evidence for the unrelated application including binary output, status, deadline and cleanup checks." ; p:evidence w:testingProcessChecks ; p:status p:done .
+w:testingExtensions a p:Task ; rdfs:label "Replay mutations and bind test providers" ;
+    p:milestone w:applicationAssemblyMilestone ; p:source w:declarativeTestingPlan ;
+    p:dependsOn w:testingProcessRunner ;
+    p:acceptance "Verify graph mutation, Cargo rebuild and bounded Wasm observations." ; p:evidence w:testingProviderChecks ; p:status p:done .
+w:testingMarmishMigration a p:Task ; rdfs:label "Replace handwritten Rust in the Marmish assembly branch" ;
+    p:milestone w:applicationAssemblyMilestone ; p:source w:declarativeTestingPlan ;
+    p:dependsOn w:testingExtensions ;
+    p:acceptance "Reproduce twelve reference comparisons, two rejection cases and three controls from a clean checkout with zero project-authored Rust added." ; p:evidence w:declarativeMarmishEvidence ; p:status p:done .
+w:testingCoverageSurvey a p:Task ; rdfs:label "Measure declarative testing coverage" ;
+    p:milestone w:applicationAssemblyMilestone ; p:source w:declarativeTestingPlan ;
+    p:dependsOn w:testingMarmishMigration ;
+    p:acceptance "Publish an obligation inventory and measured coverage, including lifecycle and binary streams." ; p:evidence w:declarativeCoverageInventory, w:declarativeLifecycleChecks ; p:status p:done .
+
+w:standardTextQualification a p:Artifact ;
+    rdfs:label "Sensor overlay substitutions and independent standard operation behavior tests" ;
+    p:location <../../tests/application.rs>, <../../providers/rust/oddlang-std-text/tests/text.rs> .
+
+w:testingModelChecks a p:Artifact ; rdfs:label "Role coverage, independent pins, matrix order and reference checks via the CLI" ; p:location <../../tests/testing_model.rs> .
+w:testingProcessChecks a p:Artifact ; rdfs:label "Raw process observations, capture limits, deadline and path confinement on macOS ARM64, plus the unrelated sensor suite" ; p:location <../../tests/testing_process.rs>, <../../examples/sensor/tests/suite.json> .
+
+w:testingProviderChecks a p:Artifact ; rdfs:label "Pinned Wasm observation conformance, tamper rejection, exact selector counts and offline generated sensor rebuild" ; p:location <../../tests/testing_providers.rs> .
+
+w:declarativeMarmishEvidence a p:Artifact ; rdfs:label "17 expanded macOS ARM64 cases in exact and clean rebuild replays, with compiler provenance, and a deliberately failing byte control" ;
+    p:location <https://github.com/Epiphytic/marmish/blob/e7b3e448fdcf5cfa5baf6dbc40aaa866e3612e28/docs/validation/oddlang-metadata-build.json> .
+w:declarativeCoverageInventory a p:Artifact ; rdfs:label "13 of 71 distinct surveyed Marmish obligations passed declaratively on Apple Silicon; source tests and platform expansions counted separately" ;
+    p:location <https://github.com/Epiphytic/marmish/blob/e7b3e448fdcf5cfa5baf6dbc40aaa866e3612e28/oddlang/application/tests/coverage.md> .
+w:declarativeLifecycleChecks a p:Artifact ; rdfs:label "Native process-group readiness, separate directories, byte relay, cancellation and EOF exercised on macOS ARM64" ;
+    p:location <../../tests/testing_lifecycle.rs> .
+w:declarativeArtifactQualification a p:Task ; rdfs:label "Build iteration-numbered Marmish archives and qualify the distributed binaries across supported release targets" ;
+    p:milestone w:applicationAssemblyMilestone ; p:source w:declarativeTestingPlan ; p:dependsOn w:testingCoverageSurvey ;
+    p:acceptance "Manual CI builds for macOS ARM64 and Linux ARM64/x64, verifies exact downloads, and runs the comprehensive native and installed gates with evidence or concrete blockers." ; p:status p:active .
+
+w:testingIndependentWitness a p:Finding ; rdfs:label "Reference-only assertions and duplicate contract object keys could hide untested candidate obligations" ; p:source w:testingModelChecks .
+w:testingSuiteModel p:evidence w:testingIndependentWitness .
+w:testingProcessChecks rdfs:comment "Checked lifecycle failure captures, group cleanup, stopped-process fixture mutation and ambient compiler-wrapper rejection on macOS ARM64." .
+w:controlApplicationProjection a p:Artifact ; rdfs:label "Portable typed context control graph and per-entry Rust projection with pinned operation fragments" ; p:location <../language/control-application.md>, <../../tests/control_application.rs> .
+w:assemblyLowering p:evidence w:controlApplicationProjection .
+
+w:marmishNativeAssemblyExtensions a p:Decision ;
+    rdfs:label "Expose narrow Marmish-native operations for the three executable roles" ;
+    p:source w:declarativeTestingPlan ;
+    rdfs:comment "The application graph selects command routes, manages the runtime and invokes existing native operations. Marmish-specific adapters live in the Marmish crate. The control graph compiler and test runner remain reusable." .
+w:marmishThreeRoleAssembly a p:Artifact ;
+    rdfs:label "Full application, bindings and independent CLI and worker scenarios" ;
+    p:location <https://github.com/Epiphytic/marmish/tree/30667b1/oddlang/application/full> .
+w:declarativeArtifactQualification p:evidence w:marmishThreeRoleAssembly .
+w:marmishThreeRoleMacReceipt a p:Artifact ;
+    rdfs:label "341 local CLI and worker comparisons of the extracted macOS ARM64 archive 0.3.1-odd.3 against original Marmish" ;
+    p:location <https://github.com/Epiphytic/marmish/blob/509c25fb441d719af28cb8b7c960994baa48da0d/docs/validation/oddlang-full-macos.json> .
+w:declarativeArtifactQualification p:evidence w:marmishThreeRoleMacReceipt .
+
+w:rustApplicationCompatibilityGuide a p:Artifact ;
+    rdfs:label "Minimum Rust application interface, Wasm placement and deterministic build inputs" ;
+    p:location <../language/rust-assembly-contract.md> .
+w:assemblyLowering p:evidence w:rustApplicationCompatibilityGuide .
 w:compilerTemplateReuse a p:Task ;
     rdfs:label "Reduce repeated work in source generation and artifact staging" ;
     p:milestone w:rustImportMilestone ; p:source w:rust ;

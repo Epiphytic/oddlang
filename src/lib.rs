@@ -1,3 +1,4 @@
+pub mod application;
 mod artifact;
 pub mod assemble;
 pub mod binary_frame;
@@ -53,3 +54,5 @@ pub mod native_workspace;
 pub mod wire_schema;
 pub mod providers;
 mod provider_runtime;
+
+pub mod testing;
